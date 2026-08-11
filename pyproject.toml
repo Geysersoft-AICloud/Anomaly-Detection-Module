@@ -1,0 +1,21 @@
+[project]
+name = "aae-anomaly-detection"
+version = "0.1.0"
+description = "AAE 이상 탐지 모듈. GPU 텔레메트리 수집(PIPE), 규칙 기반 이상 탐지/RCA, 탐지 결과 후속 조치(HEAL)"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "Proprietary" }
+authors = [{ name = "Geyser Soft AAE Team" }]
+
+# 표준 라이브러리만 사용
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=7.0"]
+
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = { find = { include = ["src*"] } }
