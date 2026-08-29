@@ -3,6 +3,7 @@
 웹훅 alert는 규칙 평가 없이 바로 변환 (OOMKilled만 RULE-POD-OOM으로 분류).
 """
 import logging
+import time
 import uuid
 from collections import defaultdict, deque
 from threading import Lock
@@ -21,10 +22,29 @@ _state: dict[str, dict[str, dict[str, deque]]] = defaultdict(
 )
 _state_lock = Lock()
 
+# (node_id, gpu_id, rule_id) → 마지막 발화 monotonic 시각
+_last_fired: dict[tuple, float] = {}
+_fired_lock = Lock()
+
+
+def _cooldown_active(node_id, gpu_id, rule_id) -> bool:
+    """쿨다운 중이면 True. 아니면 발화 시각 갱신하고 False."""
+    key = (node_id, gpu_id, rule_id)
+    now = time.monotonic()
+    with _fired_lock:
+        last = _last_fired.get(key)
+        if last is not None and (now - last) < config.RCA_COOLDOWN_SECONDS:
+            return True
+        _last_fired[key] = now
+    return False
+
+
 def reset_state():
-    # 테스트용
+    # 테스트용. 윈도우와 쿨다운 둘 다 초기화.
     with _state_lock:
         _state.clear()
+    with _fired_lock:
+        _last_fired.clear()
 
 
 def ingest_metric(record: GpuMetricRecord) -> list[AnomalyContext]:
@@ -39,6 +59,14 @@ def ingest_metric(record: GpuMetricRecord) -> list[AnomalyContext]:
     for rule in RULE_REGISTRY:
         try:
             if not rule.check(gpu_state):
+                continue
+            # 이상이 지속되면 매 샘플마다 재발화해서 이벤트/전달/조치가 폭주함.
+            # 그래서 (node, gpu, rule) 단위로 300s 쿨다운을 넣었다.
+            if _cooldown_active(record.node_id, record.gpu_id, rule.rule_id):
+                logger.debug(
+                    "anomaly_suppressed_cooldown rule=%s node=%s gpu=%s",
+                    rule.rule_id, record.node_id, record.gpu_id,
+                )
                 continue
             ctx = AnomalyContext(
                 anomaly_id=f"{rule.rule_id}-{uuid.uuid4().hex[:8]}",

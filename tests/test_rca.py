@@ -61,12 +61,35 @@ class TestRcaGpuMemLeak(unittest.TestCase):
         self.assertEqual(len(mem_anomalies), 0)
 
     def test_anomaly_sustained_high_memory(self):
-        anomalies = []
+        # 쿨다운 때문에 5번째 샘플에서 한 번만 나오므로 루프 전체를 모아서 본다
+        collected = []
         for i in range(6):
-            anomalies = ingest_metric(_make_metric("gpu_memory_used", 95.0, self.node, self.gpu, ts=float(1756700010 + i)))
-        mem_anomalies = [a for a in anomalies if a.anomaly_type == AnomalyType.GPU_MEM_LEAK]
+            collected.extend(ingest_metric(_make_metric("gpu_memory_used", 95.0, self.node, self.gpu, ts=float(1756700010 + i))))
+        mem_anomalies = [a for a in collected if a.anomaly_type == AnomalyType.GPU_MEM_LEAK]
         self.assertGreater(len(mem_anomalies), 0)
         self.assertEqual(mem_anomalies[0].severity, Severity.WARNING)
+
+
+class TestRcaCooldown(unittest.TestCase):
+
+    def setUp(self):
+        self.node = "test-cooldown-node"
+        self.gpu = "3"
+        reset_state()
+
+    def test_duplicate_detection_suppressed(self):
+        first = ingest_metric(_make_metric("gpu_temperature", 90.0, self.node, self.gpu, ts=1756720000.0))
+        second = ingest_metric(_make_metric("gpu_temperature", 91.0, self.node, self.gpu, ts=1756720001.0))
+        temp_first = [a for a in first if a.anomaly_type == AnomalyType.GPU_TEMP_HIGH]
+        temp_second = [a for a in second if a.anomaly_type == AnomalyType.GPU_TEMP_HIGH]
+        self.assertEqual(len(temp_first), 1)
+        self.assertEqual(len(temp_second), 0)
+
+    def test_different_gpu_not_suppressed(self):
+        first = ingest_metric(_make_metric("gpu_temperature", 90.0, self.node, "0", ts=1756720010.0))
+        other = ingest_metric(_make_metric("gpu_temperature", 92.0, self.node, "1", ts=1756720011.0))
+        self.assertEqual(len([a for a in first if a.anomaly_type == AnomalyType.GPU_TEMP_HIGH]), 1)
+        self.assertEqual(len([a for a in other if a.anomaly_type == AnomalyType.GPU_TEMP_HIGH]), 1)
 
 
 class TestRcaGpuStall(unittest.TestCase):

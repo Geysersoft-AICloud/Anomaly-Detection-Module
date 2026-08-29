@@ -50,6 +50,8 @@ RULE_GPU_TEMP_HIGH_CELSIUS = float(os.environ.get("RULE_GPU_TEMP_HIGH_CELSIUS", 
 RULE_GPU_MEM_LEAK_THRESHOLD_PCT = float(os.environ.get("RULE_GPU_MEM_LEAK_THRESHOLD_PCT", "90.0"))
 RULE_GPU_MEM_LEAK_CONSECUTIVE_SAMPLES = int(os.environ.get("RULE_GPU_MEM_LEAK_CONSECUTIVE_SAMPLES", "5"))
 RULE_GPU_STALL_UTIL_LOW = float(os.environ.get("RULE_GPU_STALL_UTIL_LOW", "5.0"))
+# 동일 (node, gpu, rule) 재탐지 억제 시간
+RCA_COOLDOWN_SECONDS = float(os.environ.get("RCA_COOLDOWN_SECONDS", "300.0"))
 
 # HEAL
 HEAL_ENABLED = os.environ.get("HEAL_ENABLED", "true").lower() == "true"
