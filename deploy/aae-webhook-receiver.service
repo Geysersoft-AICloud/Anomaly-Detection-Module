@@ -3,6 +3,8 @@ Description=AAE anomaly detection webhook receiver (:18081)
 Documentation=file:/home/ubuntu/_hyeonsoo/anomaly-detection/README.md
 After=network-online.target
 Wants=network-online.target
+# 레거시 수신기가 같은 포트를 씀
+Conflicts=anomaly-webhook-receiver.service
 
 [Service]
 Type=simple
