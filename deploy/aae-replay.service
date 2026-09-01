@@ -1,0 +1,12 @@
+[Unit]
+Description=AAE anomaly detection failed-metrics replay
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=ubuntu
+WorkingDirectory=/home/ubuntu/_hyeonsoo/anomaly-detection
+ExecStart=/usr/bin/python3 scripts/run_replay.py
+EnvironmentFile=-/etc/default/aae-detection
+# exit 2(일부 실패)는 다음 주기에 재시도되므로 실패 취급 안 함
+SuccessExitStatus=0 2
