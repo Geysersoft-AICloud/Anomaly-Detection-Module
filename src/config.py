@@ -35,6 +35,8 @@ GPU_METRICS_URL = os.environ.get("GPU_METRICS_URL", "http://172.31.23.129:9400/m
 DATA_NODE_URL = os.environ.get("DATA_NODE_URL", "http://172.31.45.33:18080/metrics")
 FORWARD_INTERVAL_SECONDS = float(os.environ.get("FORWARD_INTERVAL_SECONDS", "10.0"))
 FORWARDER_DEFAULT_NODE_ID = os.environ.get("FORWARDER_DEFAULT_NODE_ID", "gpu-worker-01")
+# 비어있지 않으면 DCGM 라벨 대신 이 값을 node_id로 사용
+FORWARDER_FORCE_NODE_ID = os.environ.get("FORWARDER_FORCE_NODE_ID", "")
 DCGM_METRIC_MAP = {
     "DCGM_FI_DEV_GPU_UTIL": "gpu_utilization",
     "DCGM_FI_DEV_FB_USED": "gpu_memory_used",

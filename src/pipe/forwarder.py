@@ -44,9 +44,12 @@ def extract_metrics(metrics_text: str) -> list[dict]:
             continue
 
         labels = _parse_labels(match.group("labels"))
+        # DCGM의 Hostname 라벨은 EC2 호스트네임(ip-x-x-x-x)이라 k8s 노드명과 안 맞는다.
+        # 데이터 노드에서 원격 스크랩할 때는 FORWARDER_FORCE_NODE_ID로 노드명을 박아준다.
         records.append({
             "timestamp": now,
-            "node_id": labels.get("hostname", labels.get("Hostname", config.FORWARDER_DEFAULT_NODE_ID)),
+            "node_id": config.FORWARDER_FORCE_NODE_ID
+                or labels.get("hostname", labels.get("Hostname", config.FORWARDER_DEFAULT_NODE_ID)),
             "gpu_id": labels.get("gpu", labels.get("GPU", "0")),
             "metric_name": metric_name,
             "value": value,
