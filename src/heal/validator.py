@@ -1,4 +1,3 @@
-"""조치 후 ClickHouse 실측값으로 정상화 여부 확인."""
 import logging
 import time
 
@@ -10,7 +9,6 @@ logger = logging.getLogger(__name__)
 
 
 def _is_normalized(ctx: AnomalyContext) -> bool | None:
-    """True 정상화 / False 아직 비정상 / None 판정 불가(데이터 없음 또는 기준 없는 유형)."""
     node, gpu = ctx.node_id, ctx.gpu_id
 
     if ctx.anomaly_type == AnomalyType.GPU_TEMP_HIGH:
@@ -20,29 +18,24 @@ def _is_normalized(ctx: AnomalyContext) -> bool | None:
         return temp <= config.RULE_GPU_TEMP_HIGH_CELSIUS
 
     if ctx.anomaly_type == AnomalyType.GPU_MEM_LEAK:
-        mem = get_latest_metric_value(node, "gpu_memory_used", gpu)
+        mem = get_latest_metric_value(node, "gpu_memory_used_pct", gpu)
         if mem is None:
             return None
         return mem <= config.RULE_GPU_MEM_LEAK_THRESHOLD_PCT
 
     if ctx.anomaly_type == AnomalyType.GPU_STALL:
         util = get_latest_metric_value(node, "gpu_utilization", gpu)
-        mem = get_latest_metric_value(node, "gpu_memory_used", gpu)
+        mem = get_latest_metric_value(node, "gpu_memory_used_pct", gpu)
         if util is None and mem is None:
             return None
         util_ok = util is not None and util >= config.RULE_GPU_STALL_UTIL_LOW
         mem_ok = mem is not None and mem <= config.RULE_GPU_MEM_LEAK_THRESHOLD_PCT
         return util_ok or mem_ok
 
-    # POD_OOM, ALERT_FIRING: 메트릭 기준 없음
     return None
 
 
 def verify(action: HealAction) -> HealAction:
-    """
-    HEAL_VERIFY_TIMEOUT_SECONDS 동안 HEAL_VERIFY_POLL_SECONDS 간격으로 폴링.
-    메트릭 기준이 없는 유형은 ClickHouse 연결 확인으로 대체.
-    """
     action.verified_at = utc_now_str()
 
     if action.status != HealStatus.SUCCESS:

@@ -7,7 +7,6 @@ requires-python = ">=3.10"
 license = { text = "Proprietary" }
 authors = [{ name = "Geyser Soft AAE Team" }]
 
-# 표준 라이브러리만 사용
 dependencies = []
 
 [project.optional-dependencies]

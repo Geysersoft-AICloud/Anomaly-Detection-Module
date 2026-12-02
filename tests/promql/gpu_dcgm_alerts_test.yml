@@ -1,0 +1,134 @@
+
+rule_files:
+  - /etc/prometheus/rules/gpu_dcgm_alerts.yml
+
+evaluation_interval: 15s
+
+tests:
+  - interval: 15s
+    input_series:
+      - series: 'DCGM_FI_DEV_XID_ERRORS{gpu="0",UUID="GPU-a",hostname="ip-172-31-23-129",instance="172.31.23.129:9400",job="dcgm-exporter",node="gpu-worker-01",namespace="gpu-demo",pod="wl-a"}'
+        values: '79 79 0 0'
+      - series: 'DCGM_FI_DEV_XID_ERRORS{gpu="0",UUID="GPU-b",hostname="ip-172-31-17-9",instance="172.31.17.9:9400",job="dcgm-exporter",node="gpu-worker-02"}'
+        values: '31 31 13 13'
+    alert_rule_test:
+      - eval_time: 0s
+        alertname: GPUCriticalXIDError
+        exp_alerts:
+          - exp_labels: {severity: critical, category: gpu_hardware, gpu: "0", UUID: GPU-a, hostname: ip-172-31-23-129, instance: "172.31.23.129:9400", job: dcgm-exporter, node: gpu-worker-01, namespace: gpu-demo, pod: wl-a}
+            exp_annotations:
+              summary: Critical NVIDIA XID error detected
+              description: "GPU 0 (GPU-a) on ip-172-31-23-129 reported critical XID 79."
+              metric_verification: &xid_note metric is selected by the default collector; value and err_code labels require verification on a natural XID event
+      - eval_time: 30s
+        alertname: GPUCriticalXIDError
+        exp_alerts: []
+      - eval_time: 0s
+        alertname: GPUWarningXIDError
+        exp_alerts:
+          - exp_labels: {severity: warning, category: gpu_hardware, gpu: "0", UUID: GPU-b, hostname: ip-172-31-17-9, instance: "172.31.17.9:9400", job: dcgm-exporter, node: gpu-worker-02}
+            exp_annotations:
+              summary: NVIDIA warning XID error detected
+              description: "GPU 0 (GPU-b) on ip-172-31-17-9 reported warning XID 31."
+              metric_verification: *xid_note
+      - eval_time: 30s
+        alertname: GPUWarningXIDError
+        exp_alerts: []
+
+  - interval: 15s
+    input_series:
+      - series: 'DCGM_FI_DEV_PCIE_REPLAY_COUNTER{gpu="0",UUID="GPU-a",hostname="ip-172-31-23-129",node="gpu-worker-01"}'
+        values: '0+10x8 80x8'
+      - series: 'DCGM_FI_DEV_PCIE_REPLAY_COUNTER{gpu="0",UUID="GPU-b",hostname="ip-172-31-17-9",node="gpu-worker-02"}'
+        values: '0+1x16'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: GPUPCIeReplayIncrease
+        exp_alerts:
+          - exp_labels: {severity: warning, category: gpu_hardware, gpu: "0", UUID: GPU-a, hostname: ip-172-31-23-129, node: gpu-worker-01}
+            exp_annotations:
+              summary: GPU PCIe replay counter increased rapidly
+              description: "PCIe replay count increased by 40 in one minute on ip-172-31-23-129 GPU 0."
+              metric_verification: verified on both live GPU worker /metrics endpoints as a counter
+      - eval_time: 4m
+        alertname: GPUPCIeReplayIncrease
+        exp_alerts: []
+
+  - interval: 15s
+    input_series:
+      - series: 'up{job="dcgm-exporter",instance="172.31.23.129:9400",node="gpu-worker-01"}'
+        values: '1x40'
+      - series: 'up{job="dcgm-exporter",instance="172.31.17.9:9400",node="gpu-worker-02"}'
+        values: '1x40'
+      - series: 'DCGM_FI_DEV_POWER_USAGE{job="dcgm-exporter",instance="172.31.17.9:9400",gpu="0",node="gpu-worker-02"}'
+        values: '-1x40'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: GPUPowerSensorMissingOrInvalid
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: GPUPowerSensorMissingOrInvalid
+        exp_alerts:
+          - exp_labels: {severity: warning, category: gpu_hardware, job: dcgm-exporter, instance: "172.31.23.129:9400", node: gpu-worker-01}
+            exp_annotations:
+              summary: &power_summary GPU power sensor metric is missing or invalid
+              description: "Power usage telemetry is missing from reachable target 172.31.23.129:9400 or GPU  reported -1 for five minutes."
+              metric_verification: &power_note metric verified on both live GPU workers; absence is evaluated independently per scrape target
+          - exp_labels: {severity: warning, category: gpu_hardware, job: dcgm-exporter, instance: "172.31.17.9:9400", gpu: "0", node: gpu-worker-02}
+            exp_annotations:
+              summary: *power_summary
+              description: "Power usage telemetry is missing from reachable target 172.31.17.9:9400 or GPU 0 reported -1 for five minutes."
+              metric_verification: *power_note
+
+  - interval: 1m
+    input_series:
+      - series: 'DCGM_FI_DEV_GPU_UTIL{gpu="0",UUID="GPU-a",hostname="ip-172-31-23-129",node="gpu-worker-01",namespace="gpu-demo",pod="wl-a"}'
+        values: '80x15 0x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: GPULowUtilization
+        exp_alerts: []
+      - eval_time: 32m
+        alertname: GPULowUtilization
+        exp_alerts:
+          - exp_labels: {severity: info, category: gpu_capacity, gpu: "0", UUID: GPU-a, hostname: ip-172-31-23-129, node: gpu-worker-01, namespace: gpu-demo, pod: wl-a}
+            exp_annotations:
+              summary: GPU utilization remained below 5 percent
+              description: "GPU 0 (GPU-a) on ip-172-31-23-129 is idle; this informational alert never triggers an automated action."
+              metric_verification: verified on both live GPU workers; normal idle periods are expected
+
+  - interval: 15s
+    input_series:
+      - series: 'DCGM_FI_DEV_FB_USED{gpu="0",UUID="GPU-a",hostname="ip-172-31-23-129",node="gpu-worker-01",namespace="gpu-demo",pod="wl-a"}'
+        values: '950 940'
+      - series: 'DCGM_FI_DEV_FB_FREE{gpu="0",UUID="GPU-a",hostname="ip-172-31-23-129",node="gpu-worker-01",namespace="gpu-demo",pod="wl-a"}'
+        values: '50 60'
+    alert_rule_test:
+      - eval_time: 0s
+        alertname: GPUVRAMOOMRisk
+        exp_alerts:
+          - exp_labels: {severity: critical, category: gpu_capacity, gpu: "0", UUID: GPU-a, hostname: ip-172-31-23-129, node: gpu-worker-01, namespace: gpu-demo, pod: wl-a}
+            exp_annotations:
+              summary: GPU framebuffer memory usage is at least 95 percent
+              description: "GPU 0 (GPU-a) on ip-172-31-23-129 is at risk of VRAM OOM."
+              metric_verification: used/free MiB metrics and identical GPU labels verified on both live workers
+      - eval_time: 15s
+        alertname: GPUVRAMOOMRisk
+        exp_alerts: []
+
+  - interval: 15s
+    input_series:
+      - series: 'DCGM_FI_DEV_MEM_COPY_UTIL{gpu="0",UUID="GPU-a",hostname="ip-172-31-23-129",node="gpu-worker-01"}'
+        values: '81 80'
+    alert_rule_test:
+      - eval_time: 0s
+        alertname: GPUMemoryCopyUtilizationHigh
+        exp_alerts:
+          - exp_labels: {severity: warning, category: gpu_capacity, gpu: "0", UUID: GPU-a, hostname: ip-172-31-23-129, node: gpu-worker-01}
+            exp_annotations:
+              summary: GPU memory copy utilization exceeds 80 percent
+              description: "GPU 0 (GPU-a) on ip-172-31-23-129 may have a memory-controller bottleneck."
+              metric_verification: verified on both live GPU worker /metrics endpoints as a gauge
+      - eval_time: 15s
+        alertname: GPUMemoryCopyUtilizationHigh
+        exp_alerts: []

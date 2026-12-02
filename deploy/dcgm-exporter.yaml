@@ -1,9 +1,3 @@
-# DCGM Exporter DaemonSet (GPU 워커 전용)
-# hostNetwork로 노드IP:9400/metrics 노출 → aae-gpu-forwarder가 스크랩
-# (config.py 기본값 GPU_METRICS_URL=http://172.31.23.129:9400/metrics)
-# 전제: NVIDIA driver + nvidia-container-toolkit, containerd에 nvidia 런타임 등록
-# 적용 전 노드 라벨: kubectl label node gpu-worker-01 aae/gpu=true
-# 주의: 클러스터에 kube-system/dcgm-exporter가 이미 떠 있으면 적용하지 말 것 (중복)
 apiVersion: node.k8s.io/v1
 kind: RuntimeClass
 metadata:

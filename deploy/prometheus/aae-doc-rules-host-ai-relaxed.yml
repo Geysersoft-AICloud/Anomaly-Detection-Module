@@ -1,0 +1,81 @@
+groups:
+  - name: aae-doc-host-ai-relaxed
+    rules:
+      - alert: HostCPUHighIowait
+        expr: >-
+          avg without (cpu, mode) (rate(node_cpu_seconds_total{node!="k3s-control",job="aae-inject",mode="iowait"}[5m]))
+          > avg_over_time((avg without (cpu, mode) (rate(node_cpu_seconds_total{node!="k3s-control",job="aae-inject",mode="iowait"}[5m])))[30m:1m] offset 5m)
+            + 3 * stddev_over_time((avg without (cpu, mode) (rate(node_cpu_seconds_total{node!="k3s-control",job="aae-inject",mode="iowait"}[5m])))[30m:1m] offset 5m)
+          and
+          sum without (device) (rate(node_disk_reads_completed_total{node!="k3s-control",job="aae-inject"}[5m]) + rate(node_disk_writes_completed_total{node!="k3s-control",job="aae-inject"}[5m]))
+          <= avg_over_time((sum without (device) (rate(node_disk_reads_completed_total{node!="k3s-control",job="aae-inject"}[5m]) + rate(node_disk_writes_completed_total{node!="k3s-control",job="aae-inject"}[5m])))[30m:1m] offset 5m)
+            + 3 * stddev_over_time((sum without (device) (rate(node_disk_reads_completed_total{node!="k3s-control",job="aae-inject"}[5m]) + rate(node_disk_writes_completed_total{node!="k3s-control",job="aae-inject"}[5m])))[30m:1m] offset 5m)
+        for: 2m
+        labels: {severity: warning, aae_item: "#15", aae_condition: relaxed}
+        annotations: {summary: "[완화] I/O 대기가 처리량 증가 없이 지난 30분 μ+3σ 초과(2분 지속)"}
+      - alert: HostCPUIsUnderutilized
+        expr: 1 - avg without (cpu, mode) (rate(node_cpu_seconds_total{node!="k3s-control",job="aae-inject",mode="idle"}[10m])) < 0.20
+        for: 10m
+        labels: {severity: info, aae_item: "#16", aae_condition: relaxed}
+        annotations: {summary: "[완화] 호스트 CPU 10분 평균 사용률이 10분 동안 20% 미만"}
+      - alert: HostMemoryIsUnderutilized
+        expr: >-
+          quantile_over_time(0.99, ((node_memory_MemTotal_bytes{node!="k3s-control",job="aae-inject"} - node_memory_MemAvailable_bytes{node!="k3s-control",job="aae-inject"})
+          / node_memory_MemTotal_bytes{node!="k3s-control",job="aae-inject"})[10m:1m]) < 0.20
+        for: 10m
+        labels: {severity: info, aae_item: "#17", aae_condition: relaxed}
+        annotations: {summary: "[완화] 호스트 메모리 실사용 10분 p99가 10분 동안 용량의 20% 미만"}
+      - alert: HostDiskMayFillIn24Hours
+        expr: >-
+          predict_linear(node_filesystem_avail_bytes{node!="k3s-control",job="aae-inject",fstype!~"fuse.*|tmpfs|cifs|nfs"}[10m], 86400) <= 0
+          and node_filesystem_readonly{node!="k3s-control",job="aae-inject"} == 0
+        labels: {severity: warning, aae_item: "#22", aae_condition: relaxed}
+        annotations: {summary: "[완화] 지난 10분 추세로 24시간 안에 디스크 여유 공간 고갈 예상"}
+      - alert: HostInodesMayFillIn24Hours
+        expr: >-
+          deriv(node_filesystem_files_free{node!="k3s-control",job="aae-inject",fstype!~"fuse.*|tmpfs|cifs|nfs"}[10m]) < 0
+          and predict_linear(node_filesystem_files_free{node!="k3s-control",job="aae-inject",fstype!~"fuse.*|tmpfs|cifs|nfs"}[10m], 86400) <= 0
+          and node_filesystem_readonly{node!="k3s-control",job="aae-inject"} == 0
+        for: 5m
+        labels: {severity: warning, aae_item: "#23", aae_condition: relaxed}
+        annotations: {summary: "[완화] 지난 10분 감소 추세로 24시간 안에 아이노드 고갈 예상(5분 지속)"}
+      - alert: HostUnusualDiskIO
+        expr: >-
+          (
+            (rate(node_disk_read_time_seconds_total{node!="k3s-control",job="aae-inject"}[5m]) + rate(node_disk_write_time_seconds_total{node!="k3s-control",job="aae-inject"}[5m]))
+            / (rate(node_disk_reads_completed_total{node!="k3s-control",job="aae-inject"}[5m]) + rate(node_disk_writes_completed_total{node!="k3s-control",job="aae-inject"}[5m]) > 0)
+          )
+          >
+          (
+            avg_over_time(((rate(node_disk_read_time_seconds_total{node!="k3s-control",job="aae-inject"}[5m]) + rate(node_disk_write_time_seconds_total{node!="k3s-control",job="aae-inject"}[5m]))
+              / (rate(node_disk_reads_completed_total{node!="k3s-control",job="aae-inject"}[5m]) + rate(node_disk_writes_completed_total{node!="k3s-control",job="aae-inject"}[5m]) > 0))[30m:1m] offset 5m)
+            + 3 * stddev_over_time(((rate(node_disk_read_time_seconds_total{node!="k3s-control",job="aae-inject"}[5m]) + rate(node_disk_write_time_seconds_total{node!="k3s-control",job="aae-inject"}[5m]))
+              / (rate(node_disk_reads_completed_total{node!="k3s-control",job="aae-inject"}[5m]) + rate(node_disk_writes_completed_total{node!="k3s-control",job="aae-inject"}[5m]) > 0))[30m:1m] offset 5m)
+          )
+        for: 2m
+        labels: {severity: warning, aae_item: "#24", aae_condition: relaxed}
+        annotations: {summary: "[완화] 디스크 평균 입출력 지연이 지난 30분 μ+3σ 초과(2분 지속)"}
+      - alert: HostUnusualNetworkThroughputIn
+        expr: >-
+          rate(node_network_receive_bytes_total{node!="k3s-control",job="aae-inject",device!~"lo|veth.*|lxc.*|cilium_.*|docker.*"}[5m])
+          > avg_over_time(rate(node_network_receive_bytes_total{node!="k3s-control",job="aae-inject",device!~"lo|veth.*|lxc.*|cilium_.*|docker.*"}[5m])[30m:1m] offset 5m)
+            + 3 * stddev_over_time(rate(node_network_receive_bytes_total{node!="k3s-control",job="aae-inject",device!~"lo|veth.*|lxc.*|cilium_.*|docker.*"}[5m])[30m:1m] offset 5m)
+          and
+          (rate(node_network_receive_drop_total{node!="k3s-control",job="aae-inject"}[5m]) + rate(node_network_receive_errs_total{node!="k3s-control",job="aae-inject"}[5m]))
+          > avg_over_time((rate(node_network_receive_drop_total{node!="k3s-control",job="aae-inject"}[5m]) + rate(node_network_receive_errs_total{node!="k3s-control",job="aae-inject"}[5m]))[30m:1m] offset 5m)
+            + 3 * stddev_over_time((rate(node_network_receive_drop_total{node!="k3s-control",job="aae-inject"}[5m]) + rate(node_network_receive_errs_total{node!="k3s-control",job="aae-inject"}[5m]))[30m:1m] offset 5m)
+        for: 2m
+        labels: {severity: warning, aae_item: "#25", aae_condition: relaxed}
+        annotations: {summary: "[완화] 수신 처리량과 드롭·에러가 함께 지난 30분 μ+3σ 초과(2분 지속)"}
+      - alert: HostUnusualNetworkThroughputOut
+        expr: >-
+          rate(node_network_transmit_bytes_total{node!="k3s-control",job="aae-inject",device!~"lo|veth.*|lxc.*|cilium_.*|docker.*"}[5m])
+          > avg_over_time(rate(node_network_transmit_bytes_total{node!="k3s-control",job="aae-inject",device!~"lo|veth.*|lxc.*|cilium_.*|docker.*"}[5m])[30m:1m] offset 5m)
+            + 3 * stddev_over_time(rate(node_network_transmit_bytes_total{node!="k3s-control",job="aae-inject",device!~"lo|veth.*|lxc.*|cilium_.*|docker.*"}[5m])[30m:1m] offset 5m)
+          and
+          (rate(node_network_transmit_drop_total{node!="k3s-control",job="aae-inject"}[5m]) + rate(node_network_transmit_errs_total{node!="k3s-control",job="aae-inject"}[5m]))
+          > avg_over_time((rate(node_network_transmit_drop_total{node!="k3s-control",job="aae-inject"}[5m]) + rate(node_network_transmit_errs_total{node!="k3s-control",job="aae-inject"}[5m]))[30m:1m] offset 5m)
+            + 3 * stddev_over_time((rate(node_network_transmit_drop_total{node!="k3s-control",job="aae-inject"}[5m]) + rate(node_network_transmit_errs_total{node!="k3s-control",job="aae-inject"}[5m]))[30m:1m] offset 5m)
+        for: 2m
+        labels: {severity: warning, aae_item: "#26", aae_condition: relaxed}
+        annotations: {summary: "[완화] 송신 처리량과 드롭·에러가 함께 지난 30분 μ+3σ 초과(2분 지속)"}

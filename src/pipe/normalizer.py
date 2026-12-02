@@ -1,12 +1,23 @@
 import json
+import re
 from datetime import datetime, timezone
 
 from src.models import AnomalyEventRecord
 
+_FRACTION_RE = re.compile(r"\.(\d{1,9})(?=(?:Z|[+-]\d{2}:?\d{2})?$)")
+
+
+def _normalize_iso(value: str) -> str:
+    value = value.strip().replace("Z", "+00:00")
+    return _FRACTION_RE.sub(lambda m: "." + m.group(1)[:6].ljust(6, "0"), value)
+
+
+def _parse_iso(value: str) -> datetime:
+    return datetime.fromisoformat(_normalize_iso(value))
+
 
 def _ch_dt(value: str) -> str:
-    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
-    parsed = parsed.astimezone(timezone.utc)
+    parsed = _parse_iso(value).astimezone(timezone.utc)
     return parsed.strftime("%Y-%m-%d %H:%M:%S.") + f"{parsed.microsecond // 1000:03d}"
 
 
@@ -14,7 +25,7 @@ def _require_timestamp(value, field: str) -> str:
     if not isinstance(value, str) or not value:
         raise ValueError(f"{field} must be a non-empty timestamp string")
     try:
-        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        parsed = _parse_iso(value)
     except ValueError as exc:
         raise ValueError(f"{field} must be an ISO 8601 timestamp") from exc
     if parsed.tzinfo is None:
@@ -22,8 +33,11 @@ def _require_timestamp(value, field: str) -> str:
     return _ch_dt(value)
 
 
+def parse_iso_to_ch(value: str) -> str:
+    return _require_timestamp(value, "timestamp")
+
+
 def parse_alertmanager_payload(payload) -> list[AnomalyEventRecord]:
-    """Alertmanager 웹훅 payload → AnomalyEventRecord 리스트. 검증 실패는 ValueError."""
     if not isinstance(payload, dict):
         raise ValueError("payload must be a JSON object")
     alerts = payload.get("alerts")
@@ -44,14 +58,15 @@ def parse_alertmanager_payload(payload) -> list[AnomalyEventRecord]:
         fingerprint = alert.get("fingerprint")
         starts_at = _require_timestamp(alert.get("startsAt"), f"alerts[{idx}].startsAt")
 
-        # firing 상태의 endsAt은 0001-01-01 placeholder로 온다
-        ends_at_raw = alert.get("endsAt")
-        ends_at: str | None = None
-        if ends_at_raw and not str(ends_at_raw).startswith("0001-01-01"):
-            ends_at = _require_timestamp(ends_at_raw, f"alerts[{idx}].endsAt")
-
         if status not in {"firing", "resolved"}:
             raise ValueError(f"alerts[{idx}].status must be firing or resolved")
+
+        ends_at: str | None = None
+        if status == "resolved":
+            ends_at_raw = alert.get("endsAt")
+            if ends_at_raw and not str(ends_at_raw).startswith("0001-01-01"):
+                ends_at = _require_timestamp(ends_at_raw, f"alerts[{idx}].endsAt")
+
         if not isinstance(labels, dict) or not isinstance(labels.get("alertname"), str):
             raise ValueError(f"alerts[{idx}].labels.alertname is required")
         if not isinstance(annotations, dict):

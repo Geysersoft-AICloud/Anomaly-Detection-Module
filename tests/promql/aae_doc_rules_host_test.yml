@@ -1,0 +1,223 @@
+rule_files:
+  - ../../deploy/prometheus/aae-doc-rules-host.yml
+evaluation_interval: 15s
+
+tests:
+  - interval: 15s
+    input_series:
+      - series: 'node_vmstat_pgmajfault{instance="verify-host-01",job="aae-inject",node="verify-host-01",test="aae-verify"}'
+        values: '0+30000x80'
+      - series: 'node_vmstat_pgmajfault{instance="n2",job="node"}'
+        values: '0+3000x80'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: HostMemoryUnderMemoryPressure
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: HostMemoryUnderMemoryPressure
+        exp_alerts:
+          - exp_labels: {severity: warning, aae_item: "#10", instance: verify-host-01, job: aae-inject, node: verify-host-01, test: aae-verify}
+            exp_annotations: {summary: "Major Page Fault가 초당 1000건 초과(2분 지속)"}
+
+  - interval: 15s
+    input_series:
+      - series: 'node_cpu_seconds_total{cpu="0",mode="idle",instance="verify-host-01",job="aae-inject",node="verify-host-01",test="aae-verify"}'
+        values: '0+1.5x80'
+      - series: 'node_cpu_seconds_total{cpu="1",mode="idle",instance="verify-host-01",job="aae-inject",node="verify-host-01",test="aae-verify"}'
+        values: '0+1.5x80'
+      - series: 'node_cpu_seconds_total{cpu="0",mode="idle",instance="n2",job="node"}'
+        values: '0+13.5x80'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: HostHighCPULoad
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: HostHighCPULoad
+        exp_alerts:
+          - exp_labels: {severity: warning, aae_item: "#11", instance: verify-host-01, job: aae-inject, node: verify-host-01, test: aae-verify}
+            exp_annotations: {summary: "호스트 CPU 사용률 80% 초과(5분 지속)"}
+
+  - interval: 15s
+    input_series:
+      - series: 'node_cpu_seconds_total{cpu="0",mode="steal",instance="verify-host-01",job="aae-inject",node="verify-host-01",test="aae-verify"}'
+        values: '0+3x80'
+      - series: 'node_cpu_seconds_total{cpu="1",mode="steal",instance="verify-host-01",job="aae-inject",node="verify-host-01",test="aae-verify"}'
+        values: '0+3x80'
+      - series: 'node_cpu_seconds_total{cpu="0",mode="steal",instance="n2",job="node"}'
+        values: '0+0.3x80'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: HostCPUStealNoisyNeighbor
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: HostCPUStealNoisyNeighbor
+        exp_alerts:
+          - exp_labels: {severity: warning, aae_item: "#12", instance: verify-host-01, job: aae-inject, node: verify-host-01, test: aae-verify}
+            exp_annotations: {summary: "호스트 CPU steal 10% 초과(5분 지속)"}
+
+  - interval: 15s
+    input_series:
+      - series: 'node_load1{instance="verify-host-01",job="aae-inject",node="verify-host-01",test="aae-verify"}'
+        values: '10x80'
+      - series: 'node_cpu_seconds_total{cpu="0",mode="idle",instance="verify-host-01",job="aae-inject",node="verify-host-01",test="aae-verify"}'
+        values: '0+10x80'
+      - series: 'node_cpu_seconds_total{cpu="1",mode="idle",instance="verify-host-01",job="aae-inject",node="verify-host-01",test="aae-verify"}'
+        values: '0+10x80'
+      - series: 'node_cpu_seconds_total{cpu="2",mode="idle",instance="verify-host-01",job="aae-inject",node="verify-host-01",test="aae-verify"}'
+        values: '0+10x80'
+      - series: 'node_cpu_seconds_total{cpu="3",mode="idle",instance="verify-host-01",job="aae-inject",node="verify-host-01",test="aae-verify"}'
+        values: '0+10x80'
+      - series: 'node_load1{instance="n2",job="node"}'
+        values: '4x80'
+      - series: 'node_cpu_seconds_total{cpu="0",mode="idle",instance="n2",job="node"}'
+        values: '0+10x80'
+      - series: 'node_cpu_seconds_total{cpu="1",mode="idle",instance="n2",job="node"}'
+        values: '0+10x80'
+      - series: 'node_cpu_seconds_total{cpu="2",mode="idle",instance="n2",job="node"}'
+        values: '0+10x80'
+      - series: 'node_cpu_seconds_total{cpu="3",mode="idle",instance="n2",job="node"}'
+        values: '0+10x80'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: HostCPULoadSaturation
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: HostCPULoadSaturation
+        exp_alerts:
+          - exp_labels: {severity: warning, aae_item: "#13", instance: verify-host-01, job: aae-inject, node: verify-host-01, test: aae-verify}
+            exp_annotations: {summary: "코어당 1분 부하 2 초과(5분 지속)"}
+
+  - interval: 15s
+    input_series:
+      - series: 'node_memory_MemAvailable_bytes{instance="verify-host-01",job="aae-inject",node="verify-host-01",test="aae-verify"}'
+        values: '1e9x40'
+      - series: 'node_memory_MemTotal_bytes{instance="verify-host-01",job="aae-inject",node="verify-host-01",test="aae-verify"}'
+        values: '16e9x40'
+      - series: 'node_memory_MemAvailable_bytes{instance="n2",job="node"}'
+        values: '8e9x40'
+      - series: 'node_memory_MemTotal_bytes{instance="n2",job="node"}'
+        values: '16e9x40'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: HostOutOfMemory
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: HostOutOfMemory
+        exp_alerts:
+          - exp_labels: {severity: warning, aae_item: "#14", instance: verify-host-01, job: aae-inject, node: verify-host-01, test: aae-verify}
+            exp_annotations: {summary: "호스트 가용 메모리 10% 미만(2분 지속)"}
+
+  - interval: 15s
+    input_series:
+      - series: 'node_filesystem_avail_bytes{device="/dev/nvme0n1p1",fstype="ext4",mountpoint="/",instance="verify-host-01",job="aae-inject",node="verify-host-01",test="aae-verify"}'
+        values: '5e9x40'
+      - series: 'node_filesystem_size_bytes{device="/dev/nvme0n1p1",fstype="ext4",mountpoint="/",instance="verify-host-01",job="aae-inject",node="verify-host-01",test="aae-verify"}'
+        values: '100e9x40'
+      - series: 'node_filesystem_readonly{device="/dev/nvme0n1p1",fstype="ext4",mountpoint="/",instance="verify-host-01",job="aae-inject",node="verify-host-01",test="aae-verify"}'
+        values: '0x40'
+      - series: 'node_filesystem_avail_bytes{device="tmpfs",fstype="tmpfs",mountpoint="/run",instance="verify-host-01",job="aae-inject",node="verify-host-01",test="aae-verify"}'
+        values: '1e6x40'
+      - series: 'node_filesystem_size_bytes{device="tmpfs",fstype="tmpfs",mountpoint="/run",instance="verify-host-01",job="aae-inject",node="verify-host-01",test="aae-verify"}'
+        values: '100e6x40'
+      - series: 'node_filesystem_readonly{device="tmpfs",fstype="tmpfs",mountpoint="/run",instance="verify-host-01",job="aae-inject",node="verify-host-01",test="aae-verify"}'
+        values: '0x40'
+      - series: 'node_filesystem_avail_bytes{device="/dev/loop0",fstype="squashfs",mountpoint="/snap/core",instance="verify-host-01",job="aae-inject",node="verify-host-01",test="aae-verify"}'
+        values: '2e6x40'
+      - series: 'node_filesystem_size_bytes{device="/dev/loop0",fstype="squashfs",mountpoint="/snap/core",instance="verify-host-01",job="aae-inject",node="verify-host-01",test="aae-verify"}'
+        values: '100e6x40'
+      - series: 'node_filesystem_readonly{device="/dev/loop0",fstype="squashfs",mountpoint="/snap/core",instance="verify-host-01",job="aae-inject",node="verify-host-01",test="aae-verify"}'
+        values: '1x40'
+      - series: 'node_filesystem_avail_bytes{device="/dev/nvme0n1p1",fstype="ext4",mountpoint="/",instance="n2",job="node"}'
+        values: '50e9x40'
+      - series: 'node_filesystem_size_bytes{device="/dev/nvme0n1p1",fstype="ext4",mountpoint="/",instance="n2",job="node"}'
+        values: '100e9x40'
+      - series: 'node_filesystem_readonly{device="/dev/nvme0n1p1",fstype="ext4",mountpoint="/",instance="n2",job="node"}'
+        values: '0x40'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: HostOutOfDiskSpace
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: HostOutOfDiskSpace
+        exp_alerts:
+          - exp_labels: {severity: critical, aae_item: "#18", device: /dev/nvme0n1p1, fstype: ext4, mountpoint: /, instance: verify-host-01, job: aae-inject, node: verify-host-01, test: aae-verify}
+            exp_annotations: {summary: "파일시스템 여유 공간 10% 미만(2분 지속)"}
+
+  - interval: 15s
+    input_series:
+      - series: 'node_filesystem_files_free{device="/dev/nvme0n1p1",fstype="ext4",mountpoint="/",instance="verify-host-01",job="aae-inject",node="verify-host-01",test="aae-verify"}'
+        values: '50000x40'
+      - series: 'node_filesystem_files{device="/dev/nvme0n1p1",fstype="ext4",mountpoint="/",instance="verify-host-01",job="aae-inject",node="verify-host-01",test="aae-verify"}'
+        values: '1000000x40'
+      - series: 'node_filesystem_readonly{device="/dev/nvme0n1p1",fstype="ext4",mountpoint="/",instance="verify-host-01",job="aae-inject",node="verify-host-01",test="aae-verify"}'
+        values: '0x40'
+      - series: 'node_filesystem_files_free{device="/dev/nvme1n1",fstype="vfat",mountpoint="/boot/efi",instance="verify-host-01",job="aae-inject",node="verify-host-01",test="aae-verify"}'
+        values: '0x40'
+      - series: 'node_filesystem_files{device="/dev/nvme1n1",fstype="vfat",mountpoint="/boot/efi",instance="verify-host-01",job="aae-inject",node="verify-host-01",test="aae-verify"}'
+        values: '0x40'
+      - series: 'node_filesystem_readonly{device="/dev/nvme1n1",fstype="vfat",mountpoint="/boot/efi",instance="verify-host-01",job="aae-inject",node="verify-host-01",test="aae-verify"}'
+        values: '0x40'
+      - series: 'node_filesystem_files_free{device="/dev/nvme0n1p1",fstype="ext4",mountpoint="/",instance="n2",job="node"}'
+        values: '500000x40'
+      - series: 'node_filesystem_files{device="/dev/nvme0n1p1",fstype="ext4",mountpoint="/",instance="n2",job="node"}'
+        values: '1000000x40'
+      - series: 'node_filesystem_readonly{device="/dev/nvme0n1p1",fstype="ext4",mountpoint="/",instance="n2",job="node"}'
+        values: '0x40'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: HostOutOfInodes
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: HostOutOfInodes
+        exp_alerts:
+          - exp_labels: {severity: critical, aae_item: "#19", device: /dev/nvme0n1p1, fstype: ext4, mountpoint: /, instance: verify-host-01, job: aae-inject, node: verify-host-01, test: aae-verify}
+            exp_annotations: {summary: "파일시스템 잔여 아이노드 10% 미만(2분 지속)"}
+
+  - interval: 15s
+    input_series:
+      - series: 'node_bonding_slaves{master="bond0",instance="verify-host-01",job="aae-inject",node="verify-host-01",test="aae-verify"}'
+        values: '2x40'
+      - series: 'node_bonding_active{master="bond0",instance="verify-host-01",job="aae-inject",node="verify-host-01",test="aae-verify"}'
+        values: '1x40'
+      - series: 'node_bonding_slaves{master="bond0",instance="n2",job="node"}'
+        values: '2x40'
+      - series: 'node_bonding_active{master="bond0",instance="n2",job="node"}'
+        values: '2x40'
+    alert_rule_test:
+      - eval_time: 30s
+        alertname: HostNetworkBondDegraded
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: HostNetworkBondDegraded
+        exp_alerts:
+          - exp_labels: {severity: warning, aae_item: "#20", master: bond0, instance: verify-host-01, job: aae-inject, node: verify-host-01, test: aae-verify}
+            exp_annotations: {summary: "본딩 비활성 슬레이브 있음(1분 지속)"}
+
+  - interval: 1m
+    input_series:
+      - series: 'node_disk_io_time_weighted_seconds_total{instance="n1",device="sda"}'
+        values: '0+900x20'
+      - series: 'node_disk_io_time_weighted_seconds_total{instance="n2",device="sda"}'
+        values: '0+300x20'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: HostDiskIOSaturation
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: HostDiskIOSaturation
+        exp_alerts:
+          - exp_labels: {severity: warning, aae_item: "#21", instance: n1, device: sda}
+            exp_annotations: {summary: "디스크 가중 입출력 시간이 1초당 10초 초과(3분 지속)"}
+
+  - interval: 15s
+    input_series:
+      - series: 'node_cpu_seconds_total{cpu="0",mode="idle",instance="172.31.23.129:9100",job="node-exporter",node="gpu-worker-01"}'
+        values: '0+1.5x80'
+      - series: 'node_cpu_seconds_total{cpu="0",mode="idle",instance="172.31.37.0:9100",job="node-exporter",node="k3s-control"}'
+        values: '0+1.5x80'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: HostHighCPULoad
+        exp_alerts:
+          - exp_labels: {severity: warning, aae_item: "#11", instance: "172.31.23.129:9100", job: node-exporter, node: gpu-worker-01}
+            exp_annotations: {summary: "호스트 CPU 사용률 80% 초과(5분 지속)"}

@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""DCGM 스크랩 → receiver 전송 데몬. --once 로 1회 실행."""
 import logging
 import os
 import sys

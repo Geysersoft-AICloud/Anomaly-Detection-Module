@@ -1,0 +1,194 @@
+rule_files:
+  - ../../deploy/prometheus/aae-doc-rules-host-ai-relaxed.yml
+
+evaluation_interval: 15s
+
+tests:
+  - interval: 15s
+    input_series:
+      - series: 'node_cpu_seconds_total{cpu="0",mode="iowait",instance="verify-host-01",job="aae-inject",node="verify-host-01",test="aae-verify"}'
+        values: '0+0.45x59 27+4.5x40'
+      - series: 'node_disk_reads_completed_total{device="nvme0n1",instance="verify-host-01",job="aae-inject",node="verify-host-01",test="aae-verify"}'
+        values: '0+1500x59 90000+900x40'
+      - series: 'node_disk_writes_completed_total{device="nvme0n1",instance="verify-host-01",job="aae-inject",node="verify-host-01",test="aae-verify"}'
+        values: '0x100'
+      - series: 'node_cpu_seconds_total{cpu="0",mode="iowait",instance="n2",job="node"}'
+        values: '0+0.45x100'
+      - series: 'node_disk_reads_completed_total{device="nvme0n1",instance="n2",job="node"}'
+        values: '0+1500x100'
+      - series: 'node_disk_writes_completed_total{device="nvme0n1",instance="n2",job="node"}'
+        values: '0x100'
+    alert_rule_test:
+      - eval_time: 14m
+        alertname: HostCPUHighIowait
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: HostCPUHighIowait
+        exp_alerts:
+          - exp_labels: {severity: warning, aae_item: "#15", aae_condition: relaxed, instance: verify-host-01, job: aae-inject, node: verify-host-01, test: aae-verify}
+            exp_annotations: {summary: "[완화] I/O 대기가 처리량 증가 없이 지난 30분 μ+3σ 초과(2분 지속)"}
+
+  - interval: 15s
+    input_series:
+      - series: 'node_cpu_seconds_total{cpu="0",mode="idle",instance="verify-host-01",job="aae-inject",node="verify-host-01",test="aae-verify"}'
+        values: '0+14.25x120'
+      - series: 'node_cpu_seconds_total{cpu="1",mode="idle",instance="verify-host-01",job="aae-inject",node="verify-host-01",test="aae-verify"}'
+        values: '0+14.25x120'
+      - series: 'node_cpu_seconds_total{cpu="0",mode="idle",instance="n2",job="node"}'
+        values: '0+7.5x120'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: HostCPUIsUnderutilized
+        exp_alerts: []
+      - eval_time: 22m
+        alertname: HostCPUIsUnderutilized
+        exp_alerts:
+          - exp_labels: {severity: info, aae_item: "#16", aae_condition: relaxed, instance: verify-host-01, job: aae-inject, node: verify-host-01, test: aae-verify}
+            exp_annotations: {summary: "[완화] 호스트 CPU 10분 평균 사용률이 10분 동안 20% 미만"}
+
+  - interval: 15s
+    input_series:
+      - series: 'node_memory_MemTotal_bytes{instance="verify-host-01",job="aae-inject",node="verify-host-01",test="aae-verify"}'
+        values: '16e9x80'
+      - series: 'node_memory_MemAvailable_bytes{instance="verify-host-01",job="aae-inject",node="verify-host-01",test="aae-verify"}'
+        values: '15e9x80'
+      - series: 'node_memory_MemTotal_bytes{instance="n2",job="node"}'
+        values: '16e9x80'
+      - series: 'node_memory_MemAvailable_bytes{instance="n2",job="node"}'
+        values: '6e9x80'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: HostMemoryIsUnderutilized
+        exp_alerts: []
+      - eval_time: 13m
+        alertname: HostMemoryIsUnderutilized
+        exp_alerts:
+          - exp_labels: {severity: info, aae_item: "#17", aae_condition: relaxed, instance: verify-host-01, job: aae-inject, node: verify-host-01, test: aae-verify}
+            exp_annotations: {summary: "[완화] 호스트 메모리 실사용 10분 p99가 10분 동안 용량의 20% 미만"}
+
+  - interval: 15s
+    input_series:
+      - series: 'node_filesystem_avail_bytes{device="/dev/nvme0n1p1",fstype="ext4",mountpoint="/",instance="verify-host-01",job="aae-inject",node="verify-host-01",test="aae-verify"}'
+        values: '50e9-75e6x40'
+      - series: 'node_filesystem_readonly{device="/dev/nvme0n1p1",fstype="ext4",mountpoint="/",instance="verify-host-01",job="aae-inject",node="verify-host-01",test="aae-verify"}'
+        values: '0x40'
+      - series: 'node_filesystem_avail_bytes{device="/dev/nvme0n1p1",fstype="ext4",mountpoint="/",instance="n2",job="node"}'
+        values: '50e9x40'
+      - series: 'node_filesystem_readonly{device="/dev/nvme0n1p1",fstype="ext4",mountpoint="/",instance="n2",job="node"}'
+        values: '0x40'
+    alert_rule_test:
+      - eval_time: 0s
+        alertname: HostDiskMayFillIn24Hours
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: HostDiskMayFillIn24Hours
+        exp_alerts:
+          - exp_labels: {severity: warning, aae_item: "#22", aae_condition: relaxed, device: /dev/nvme0n1p1, fstype: ext4, mountpoint: /, instance: verify-host-01, job: aae-inject, node: verify-host-01, test: aae-verify}
+            exp_annotations: {summary: "[완화] 지난 10분 추세로 24시간 안에 디스크 여유 공간 고갈 예상"}
+
+  - interval: 15s
+    input_series:
+      - series: 'node_filesystem_files_free{device="/dev/nvme0n1p1",fstype="ext4",mountpoint="/",instance="verify-host-01",job="aae-inject",node="verify-host-01",test="aae-verify"}'
+        values: '500000-750x60'
+      - series: 'node_filesystem_readonly{device="/dev/nvme0n1p1",fstype="ext4",mountpoint="/",instance="verify-host-01",job="aae-inject",node="verify-host-01",test="aae-verify"}'
+        values: '0x60'
+      - series: 'node_filesystem_files_free{device="/dev/nvme0n1p1",fstype="ext4",mountpoint="/",instance="n2",job="node"}'
+        values: '500000x60'
+      - series: 'node_filesystem_readonly{device="/dev/nvme0n1p1",fstype="ext4",mountpoint="/",instance="n2",job="node"}'
+        values: '0x60'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: HostInodesMayFillIn24Hours
+        exp_alerts: []
+      - eval_time: 7m
+        alertname: HostInodesMayFillIn24Hours
+        exp_alerts:
+          - exp_labels: {severity: warning, aae_item: "#23", aae_condition: relaxed, device: /dev/nvme0n1p1, fstype: ext4, mountpoint: /, instance: verify-host-01, job: aae-inject, node: verify-host-01, test: aae-verify}
+            exp_annotations: {summary: "[완화] 지난 10분 감소 추세로 24시간 안에 아이노드 고갈 예상(5분 지속)"}
+
+  - interval: 15s
+    input_series:
+      - series: 'node_disk_reads_completed_total{device="nvme0n1",instance="verify-host-01",job="aae-inject",node="verify-host-01",test="aae-verify"}'
+        values: '0+1500x100'
+      - series: 'node_disk_read_time_seconds_total{device="nvme0n1",instance="verify-host-01",job="aae-inject",node="verify-host-01",test="aae-verify"}'
+        values: '0+7.5x59 450+22.5x40'
+      - series: 'node_disk_writes_completed_total{device="nvme0n1",instance="verify-host-01",job="aae-inject",node="verify-host-01",test="aae-verify"}'
+        values: '0x100'
+      - series: 'node_disk_write_time_seconds_total{device="nvme0n1",instance="verify-host-01",job="aae-inject",node="verify-host-01",test="aae-verify"}'
+        values: '0x100'
+      - series: 'node_disk_reads_completed_total{device="nvme0n1",instance="n2",job="node"}'
+        values: '0+1500x100'
+      - series: 'node_disk_read_time_seconds_total{device="nvme0n1",instance="n2",job="node"}'
+        values: '0+7.5x100'
+      - series: 'node_disk_writes_completed_total{device="nvme0n1",instance="n2",job="node"}'
+        values: '0x100'
+      - series: 'node_disk_write_time_seconds_total{device="nvme0n1",instance="n2",job="node"}'
+        values: '0x100'
+    alert_rule_test:
+      - eval_time: 14m
+        alertname: HostUnusualDiskIO
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: HostUnusualDiskIO
+        exp_alerts:
+          - exp_labels: {severity: warning, aae_item: "#24", aae_condition: relaxed, device: nvme0n1, instance: verify-host-01, job: aae-inject, node: verify-host-01, test: aae-verify}
+            exp_annotations: {summary: "[완화] 디스크 평균 입출력 지연이 지난 30분 μ+3σ 초과(2분 지속)"}
+
+  - interval: 15s
+    input_series:
+      - series: 'node_network_receive_bytes_total{device="ens5",instance="verify-host-01",job="aae-inject",node="verify-host-01",test="aae-verify"}'
+        values: '0+1.5e7x59 9e8+1.5e9x40'
+      - series: 'node_network_receive_drop_total{device="ens5",instance="verify-host-01",job="aae-inject",node="verify-host-01",test="aae-verify"}'
+        values: '0x59 0+750x40'
+      - series: 'node_network_receive_errs_total{device="ens5",instance="verify-host-01",job="aae-inject",node="verify-host-01",test="aae-verify"}'
+        values: '0x59 0+75x40'
+      - series: 'node_network_receive_bytes_total{device="ens5",instance="n2",job="node"}'
+        values: '0+1.5e7x100'
+      - series: 'node_network_receive_drop_total{device="ens5",instance="n2",job="node"}'
+        values: '0x100'
+      - series: 'node_network_receive_errs_total{device="ens5",instance="n2",job="node"}'
+        values: '0x100'
+    alert_rule_test:
+      - eval_time: 14m
+        alertname: HostUnusualNetworkThroughputIn
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: HostUnusualNetworkThroughputIn
+        exp_alerts:
+          - exp_labels: {severity: warning, aae_item: "#25", aae_condition: relaxed, device: ens5, instance: verify-host-01, job: aae-inject, node: verify-host-01, test: aae-verify}
+            exp_annotations: {summary: "[완화] 수신 처리량과 드롭·에러가 함께 지난 30분 μ+3σ 초과(2분 지속)"}
+
+  - interval: 15s
+    input_series:
+      - series: 'node_network_transmit_bytes_total{device="ens5",instance="verify-host-01",job="aae-inject",node="verify-host-01",test="aae-verify"}'
+        values: '0+1.5e7x59 9e8+1.5e9x40'
+      - series: 'node_network_transmit_drop_total{device="ens5",instance="verify-host-01",job="aae-inject",node="verify-host-01",test="aae-verify"}'
+        values: '0x59 0+750x40'
+      - series: 'node_network_transmit_errs_total{device="ens5",instance="verify-host-01",job="aae-inject",node="verify-host-01",test="aae-verify"}'
+        values: '0x59 0+75x40'
+      - series: 'node_network_transmit_bytes_total{device="ens5",instance="n3",job="node"}'
+        values: '0+1.5e7x59 9e8+1.5e9x40'
+      - series: 'node_network_transmit_drop_total{device="ens5",instance="n3",job="node"}'
+        values: '0x100'
+      - series: 'node_network_transmit_errs_total{device="ens5",instance="n3",job="node"}'
+        values: '0x100'
+    alert_rule_test:
+      - eval_time: 14m
+        alertname: HostUnusualNetworkThroughputOut
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: HostUnusualNetworkThroughputOut
+        exp_alerts:
+          - exp_labels: {severity: warning, aae_item: "#26", aae_condition: relaxed, device: ens5, instance: verify-host-01, job: aae-inject, node: verify-host-01, test: aae-verify}
+            exp_annotations: {summary: "[완화] 송신 처리량과 드롭·에러가 함께 지난 30분 μ+3σ 초과(2분 지속)"}
+
+  - interval: 15s
+    input_series:
+      - series: 'node_cpu_seconds_total{cpu="0",mode="idle",instance="172.31.23.129:9100",job="node-exporter",node="gpu-worker-01"}'
+        values: '0+14.25x120'
+      - series: 'node_cpu_seconds_total{cpu="1",mode="idle",instance="172.31.23.129:9100",job="node-exporter",node="gpu-worker-01"}'
+        values: '0+14.25x120'
+    alert_rule_test:
+      - eval_time: 22m
+        alertname: HostCPUIsUnderutilized
+        exp_alerts: []

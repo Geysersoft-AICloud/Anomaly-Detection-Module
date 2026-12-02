@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# 실제 서버 띄워서 HTTP로 치는 스모크 테스트. ClickHouse(127.0.0.1:8123) 필요.
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
@@ -11,7 +10,6 @@ import urllib.request
 from urllib.parse import urlencode
 from urllib.request import urlopen, Request
 
-# 운영 포트(18080/18081)와 충돌 안 나게
 TEST_METRIC_PORT = 18090
 TEST_WEBHOOK_PORT = 18091
 
@@ -19,9 +17,8 @@ os.environ["METRIC_RECEIVER_PORT"] = str(TEST_METRIC_PORT)
 os.environ["WEBHOOK_RECEIVER_PORT"] = str(TEST_WEBHOOK_PORT)
 os.environ["CLICKHOUSE_GPU_TABLE"] = "observability.gpu_metrics"
 os.environ["CLICKHOUSE_ANOMALY_TABLE"] = "observability.anomaly_events"
-# 할당 모듈(:18082)이 안 떠 있으면 connection refused 로그 + data/failed-allocation-events.jsonl이 생기므로 끔
 os.environ["HEAL_ENABLED"] = "false"
-os.environ["ALLOCATION_FORWARD_ENABLED"] = "false"
+os.environ["MANAGEMENT_FORWARD_ENABLED"] = "false"
 
 
 def _post(url: str, payload: dict) -> tuple[int, str]:
@@ -77,7 +74,7 @@ class TestMetricReceiverE2E(unittest.TestCase):
 
     def test_readyz(self):
         code, body = _get(f"http://127.0.0.1:{TEST_METRIC_PORT}/readyz")
-        self.assertIn(code, [200, 503])  # CH 상태에 따라
+        self.assertIn(code, [200, 503])
 
     def test_post_valid_metric(self):
         payload = {
@@ -117,7 +114,7 @@ class TestMetricReceiverE2E(unittest.TestCase):
             "value": 42.0,
         }
         _post(f"http://127.0.0.1:{TEST_METRIC_PORT}/metrics", payload)
-        time.sleep(5.0)  # flush interval + async insert 대기
+        time.sleep(5.0)
         count = _ch_count("observability.gpu_metrics", "node_id='e2e-smoke-node' AND gpu_id='99'")
         self.assertGreater(count, 0, "메트릭이 ClickHouse에 저장되지 않았습니다.")
 

@@ -1,3 +1,3 @@
-from src.integration.allocation_client import forward_to_allocation
+from src.integration.management_client import forward_to_management
 
-__all__ = ["forward_to_allocation"]
+__all__ = ["forward_to_management"]

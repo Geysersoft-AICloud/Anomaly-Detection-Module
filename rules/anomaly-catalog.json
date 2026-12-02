@@ -1,0 +1,3014 @@
+{
+ "schema_version": "aae.anomaly-catalog.v1",
+ "source": "AAE_이상징후_정의_및_데이터수집_명세.md",
+ "source_version": "가이저소프트 AAE 이상 탐지·대응 모듈 개발팀 · 2026-09-16 · v1.0",
+ "generated_by": "scripts/build_catalog.py",
+ "status_legend": {
+  "implemented": "현재 원천으로 규칙 동작",
+  "partial": "보조 경로 일부만 (원 정의 metric 미수신)",
+  "planned": "원천 미확보, 협의 또는 Prometheus 연동 후",
+  "data": "AI 항목·임계치 미정, 메트릭 적재만 (2차년도 M1)",
+  "blocked": "대체 경로 없음"
+ },
+ "counts": {
+  "manual": 76,
+  "taxonomy": 12,
+  "candidate": 10
+ },
+ "items": [
+  {
+   "id": "#1",
+   "group": "manual",
+   "category": "GPU Hardware",
+   "name": "FatalHardwareFailure",
+   "type": "Rule",
+   "severity": "critical",
+   "timing": "사후",
+   "judgement": "미노출",
+   "primary_metrics": "dcgm_xid_errors",
+   "auxiliary_path": "로그 (journald · Loki)",
+   "auxiliary_signals": "journald 커널 로그 NVRM Xid(79·48·31 등) 파싱 + DCGM ROW_REMAP_FAILURE·UNCORRECTABLE_REMAPPED_ROWS",
+   "recovery_auxiliary": "완전",
+   "recovery_negotiated": "완전",
+   "note": "dcgm_xid_errors 미노출 → Xid는 커널 로그에 기록됨(이노그리드 journald 읽기 전용 보유)",
+   "implementation": {
+    "status": "implemented",
+    "rule_ids": [
+     "RULE-GPU-XID-FATAL",
+     "RULE-GPU-ROW-REMAP",
+     "ALERT-GPU-XID-CRITICAL"
+    ],
+    "components": [
+     "C4",
+     "AM"
+    ],
+    "source_paths": [
+     "metric",
+     "event",
+     "log"
+    ],
+    "note": "DCGM XID_ERRORS 필드가 노출되면 metric 경로, 아니면 커널 로그 NVRM Xid(C2 shipper). 등급표 src/rca/xid.py | [AAE] Xid는 커널 로그 경로(Phase 4-2) · row remap은 T4가 내보내지 않음 · 판정 대체(정의문서 대비 보완 이력 A)"
+   }
+  },
+  {
+   "id": "#2",
+   "group": "manual",
+   "category": "GPU Hardware",
+   "name": "GPUDriverSelfRecoveryState",
+   "type": "Rule",
+   "severity": "critical",
+   "timing": "사후",
+   "judgement": "미노출",
+   "primary_metrics": "dcgm_gpu_recovery_action",
+   "auxiliary_path": "로그 (journald · Loki)",
+   "auxiliary_signals": "커널 로그 GPU reset/recovery 메시지 + DCGM series 일시 부재(OBS)",
+   "recovery_auxiliary": "부분",
+   "recovery_negotiated": "부분",
+   "note": "dcgm_gpu_recovery_action 미노출 → 로그로 사후 확인만 가능",
+   "implementation": {
+    "status": "implemented",
+    "rule_ids": [
+     "RULE-GPU-DRIVER-RECOVERY"
+    ],
+    "components": [
+     "C4"
+    ],
+    "source_paths": [
+     "log",
+     "metric"
+    ],
+    "note": "커널 로그 Xid 154(GPU recovery action changed … to 0xN)의 새 상태를 gpu_recovery_action으로 — 1·2면 즉시 발화(for 0s), 0(재적재·상태 0) 300초면 해제. dcgm_gpu_recovery_action은 DCGM이 내보내지 않아 같은 값을 싣는 커널 로그로 판정 | [AAE] D11(10-13) · 블랙아웃(RULE-GPU-METRIC-BLACKOUT)은 보조"
+   }
+  },
+  {
+   "id": "#3",
+   "group": "manual",
+   "category": "GPU Hardware",
+   "name": "HighVRAMOOMRisk",
+   "type": "Rule",
+   "severity": "critical",
+   "timing": "사전",
+   "judgement": "정의 가능",
+   "primary_metrics": "—",
+   "auxiliary_path": "이노그리드 metric (원 정의)",
+   "auxiliary_signals": "DCGM_FI_DEV_FB_USED / (FB_USED+FB_FREE)",
+   "recovery_auxiliary": "완전",
+   "recovery_negotiated": "완전",
+   "note": "—",
+   "implementation": {
+    "status": "implemented",
+    "rule_ids": [
+     "RULE-GPU-VRAM-OOM-RISK",
+     "RULE-GPU-MEM-LEAK",
+     "ALERT-GPU-VRAM-OOM-RISK"
+    ],
+    "components": [
+     "C4",
+     "AM"
+    ],
+    "source_paths": [
+     "metric",
+     "event"
+    ],
+    "note": "FB_USED/(FB_USED+FB_FREE) 파생 gpu_memory_used_pct. 임박(95% 연속 4)과 누수(90% 위 증가) 분리"
+   }
+  },
+  {
+   "id": "#4",
+   "group": "manual",
+   "category": "GPU Hardware",
+   "name": "Warning-Level Hardware Fault",
+   "type": "Rule",
+   "severity": "warning",
+   "timing": "사후",
+   "judgement": "미노출",
+   "primary_metrics": "dcgm_xid_errors(경고 등급)",
+   "auxiliary_path": "로그 (journald · Loki)",
+   "auxiliary_signals": "커널 로그 Xid(경고 등급) + node_edac_correctable_errors_total + BMC SEL + DCGM CORRECTABLE_REMAPPED_ROWS",
+   "recovery_auxiliary": "완전",
+   "recovery_negotiated": "완전",
+   "note": "xid 등급 분류는 로그 파서에서 수행",
+   "implementation": {
+    "status": "implemented",
+    "rule_ids": [
+     "RULE-GPU-XID-WARNING",
+     "RULE-GPU-ROW-REMAP",
+     "RULE-HW-EVENT",
+     "ALERT-GPU-XID-WARNING"
+    ],
+    "components": [
+     "C4",
+     "C1",
+     "AM"
+    ],
+    "source_paths": [
+     "metric",
+     "event",
+     "log"
+    ],
+    "note": "경고 Xid + remapped rows. EDAC·BMC SEL은 이노그리드 PrometheusRule alert 이름으로 분류 | [AAE] Xid는 커널 로그 경로(Phase 4-2) · row remap은 T4가 내보내지 않음 · 판정 대체(정의문서 대비 보완 이력 A)"
+   }
+  },
+  {
+   "id": "#5",
+   "group": "manual",
+   "category": "GPU Hardware",
+   "name": "HighPCIeBusTransmissionErrors",
+   "type": "Rule",
+   "severity": "warning",
+   "timing": "사전",
+   "judgement": "정의 가능",
+   "primary_metrics": "—",
+   "auxiliary_path": "이노그리드 metric (원 정의)",
+   "auxiliary_signals": "DCGM_FI_DEV_PCIE_REPLAY_COUNTER 증가율",
+   "recovery_auxiliary": "완전",
+   "recovery_negotiated": "완전",
+   "note": "—",
+   "implementation": {
+    "status": "implemented",
+    "rule_ids": [
+     "RULE-GPU-PCIE-REPLAY",
+     "ALERT-GPU-PCIE-REPLAY"
+    ],
+    "components": [
+     "C4",
+     "AM"
+    ],
+    "source_paths": [
+     "metric",
+     "event"
+    ],
+    "note": "PCIE_REPLAY_COUNTER 윈도우 증가량"
+   }
+  },
+  {
+   "id": "#6",
+   "group": "manual",
+   "category": "GPU Hardware",
+   "name": "GPUThermal/PowerThrottling",
+   "type": "Rule",
+   "severity": "warning",
+   "timing": "사전",
+   "judgement": "부분 정의",
+   "primary_metrics": "dcgm_thermal_violation · dcgm_power_violation",
+   "auxiliary_path": "대체 수식 (문서4)",
+   "auxiliary_signals": "DCGM GPU_TEMP·MEMORY_TEMP·POWER_USAGE + GPU 모델별 TDP·쿨링 임계치 분기 + SM_CLOCK 하락",
+   "recovery_auxiliary": "완전",
+   "recovery_negotiated": "완전",
+   "note": "violation 카운터 미노출 → 보조지표 대체(문서4)",
+   "implementation": {
+    "status": "implemented",
+    "rule_ids": [
+     "RULE-GPU-THROTTLE",
+     "RULE-GPU-TEMP-HIGH"
+    ],
+    "components": [
+     "C4",
+     "B9"
+    ],
+    "source_paths": [
+     "metric"
+    ],
+    "note": "B.9 CSV 플래그(sw/hw_thermal·power_brake, 완전 정의) 또는 DCGM 온도+SM_CLOCK 하락(보조 수식) | [AAE] 판정 대체(정의문서 대비 보완 이력 A) · B.9 CSV 포워더는 유닛 없음(Control Plane 경유 배치 협의 필요)"
+   }
+  },
+  {
+   "id": "#7",
+   "group": "manual",
+   "category": "GPU Hardware",
+   "name": "GPUPowerSensorFailure",
+   "type": "Rule",
+   "severity": "warning",
+   "timing": "사전",
+   "judgement": "정의 가능",
+   "primary_metrics": "—",
+   "auxiliary_path": "이노그리드 metric (원 정의)",
+   "auxiliary_signals": "DCGM POWER_USAGE 0/이상값 + null≠0 계약",
+   "recovery_auxiliary": "완전",
+   "recovery_negotiated": "완전",
+   "note": "—",
+   "implementation": {
+    "status": "implemented",
+    "rule_ids": [
+     "RULE-GPU-POWER-SENSOR",
+     "ALERT-GPU-POWER-SENSOR"
+    ],
+    "components": [
+     "C4",
+     "AM"
+    ],
+    "source_paths": [
+     "metric",
+     "event"
+    ],
+    "note": "사용 중인데 POWER_USAGE 0 또는 불가능한 값 연속 | [AAE] 판정은 정의문서대로 수집값 -1, for 5m(2-f-1)"
+   }
+  },
+  {
+   "id": "#8",
+   "group": "manual",
+   "category": "GPU Hardware",
+   "name": "LowGPUUtilization",
+   "type": "AI",
+   "severity": "warning",
+   "timing": "사전",
+   "judgement": "부분 정의",
+   "primary_metrics": "dcgm_gpu_utilization · kube_pod_status_phase",
+   "auxiliary_path": "대체 수식 (문서4)",
+   "auxiliary_signals": "DCGM GPU_UTIL·MEM_COPY_UTIL 저수준 + container_cpu_usage 갱신(구동 중) — kube_pod_status_phase 제외",
+   "recovery_auxiliary": "완전",
+   "recovery_negotiated": "완전",
+   "note": "MIG 노드는 UTIL 미노출 → FB 기반 축소",
+   "implementation": {
+    "status": "partial",
+    "rule_ids": [
+     "RULE-GPU-STALL",
+     "RULE-RES-GPU-SCALEIN",
+     "RULE-RES-GPU-REBALANCE",
+     "ALERT-GPU-LOW-UTIL"
+    ],
+    "components": [
+     "C4",
+     "RM-DPE",
+     "AM"
+    ],
+    "source_paths": [
+     "metric",
+     "api",
+     "event"
+    ],
+    "note": "AI 항목이지만 규칙 baseline으로 운용. 구동 여부는 자원 관리 모듈 Pod 조회로 대체 (kube_pod_status_phase 불필요) | [AAE] 정의문서 판정은 AI 모델(2차년도) — 규칙·alert 대체 경로만"
+   }
+  },
+  {
+   "id": "#9",
+   "group": "manual",
+   "category": "GPU Hardware",
+   "name": "GPUMemoryBandwidthBottleneck",
+   "type": "AI",
+   "severity": "warning",
+   "timing": "사전",
+   "judgement": "정의 가능",
+   "primary_metrics": "—",
+   "auxiliary_path": "이노그리드 metric (원 정의)",
+   "auxiliary_signals": "DCGM MEM_COPY_UTIL·PCIE_TX/RX·PROF_DRAM_ACTIVE",
+   "recovery_auxiliary": "완전",
+   "recovery_negotiated": "완전",
+   "note": "—",
+   "implementation": {
+    "status": "partial",
+    "rule_ids": [
+     "ALERT-GPU-MEMCOPY-HIGH"
+    ],
+    "components": [
+     "PIPE",
+     "AM"
+    ],
+    "source_paths": [
+     "metric",
+     "event"
+    ],
+    "note": "MEM_COPY_UTIL 을 gpu_mem_copy_utilization 으로 적재. PROF_* 는 MIG·DCP 제약으로 미노출 | [AAE] 정의문서 판정은 AI 모델(2차년도) — 규칙·alert 대체 경로만"
+   }
+  },
+  {
+   "id": "#10",
+   "group": "manual",
+   "category": "Host Computing Resources",
+   "name": "HostMemoryUnderMemoryPressure",
+   "type": "Rule",
+   "severity": "warning",
+   "timing": "사후",
+   "judgement": "정의 가능",
+   "primary_metrics": "—",
+   "auxiliary_path": "이노그리드 metric (원 정의)",
+   "auxiliary_signals": "rate(node_vmstat_pgmajfault)",
+   "recovery_auxiliary": "완전",
+   "recovery_negotiated": "완전",
+   "note": "—",
+   "implementation": {
+    "status": "partial",
+    "rule_ids": [
+     "RULE-HOST-OOM"
+    ],
+    "components": [
+     "C1"
+    ],
+    "source_paths": [
+     "event"
+    ],
+    "note": "HostMemoryUnderMemoryPressure: rate(node_vmstat_pgmajfault[5m]) > 1000, for 2m(문서 판정식 그대로) | [AAE] H-1(10-16) · Prometheus 규칙(deploy/prometheus/aae-doc-rules-host.yml)을 데이터 노드에 둠 · node_exporter 미수집이라 대시보드가 Remote Write로 넣은 주입 값만 판정(수집을 열면 같은 규칙이 실제 값을 판정)"
+   }
+  },
+  {
+   "id": "#11",
+   "group": "manual",
+   "category": "Host Computing Resources",
+   "name": "HostHighCPULoad",
+   "type": "Rule",
+   "severity": "warning",
+   "timing": "사전",
+   "judgement": "정의 가능",
+   "primary_metrics": "—",
+   "auxiliary_path": "이노그리드 metric (원 정의)",
+   "auxiliary_signals": "1 - rate(node_cpu_seconds_total{idle})",
+   "recovery_auxiliary": "완전",
+   "recovery_negotiated": "완전",
+   "note": "—",
+   "implementation": {
+    "status": "partial",
+    "rule_ids": [
+     "RULE-HOST-CPU-HIGH"
+    ],
+    "components": [
+     "C1"
+    ],
+    "source_paths": [
+     "event"
+    ],
+    "note": "HostHighCPULoad: CPU 사용률(1 − 코어 평균 idle) > 80%, for 5m(문서 판정식 그대로) | [AAE] H-1(10-16) · Prometheus 규칙(deploy/prometheus/aae-doc-rules-host.yml)을 데이터 노드에 둠 · node_exporter 미수집이라 대시보드가 Remote Write로 넣은 주입 값만 판정(수집을 열면 같은 규칙이 실제 값을 판정)"
+   }
+  },
+  {
+   "id": "#12",
+   "group": "manual",
+   "category": "Host Computing Resources",
+   "name": "HostCPUStealNoisyNeighbor",
+   "type": "Rule",
+   "severity": "warning",
+   "timing": "사전",
+   "judgement": "정의 가능",
+   "primary_metrics": "—",
+   "auxiliary_path": "이노그리드 metric (원 정의)",
+   "auxiliary_signals": "rate(node_cpu_seconds_total{steal})",
+   "recovery_auxiliary": "완전",
+   "recovery_negotiated": "완전",
+   "note": "—",
+   "implementation": {
+    "status": "partial",
+    "rule_ids": [
+     "RULE-HOST-CPU-HIGH"
+    ],
+    "components": [
+     "C1"
+    ],
+    "source_paths": [
+     "event"
+    ],
+    "note": "HostCPUStealNoisyNeighbor: 코어 평균 steal > 10%, for 5m(문서 판정식 그대로) | [AAE] H-1(10-16) · Prometheus 규칙(deploy/prometheus/aae-doc-rules-host.yml)을 데이터 노드에 둠 · node_exporter 미수집이라 대시보드가 Remote Write로 넣은 주입 값만 판정(수집을 열면 같은 규칙이 실제 값을 판정)"
+   }
+  },
+  {
+   "id": "#13",
+   "group": "manual",
+   "category": "Host Computing Resources",
+   "name": "HostCPULoadSaturation",
+   "type": "Rule",
+   "severity": "warning",
+   "timing": "사전",
+   "judgement": "정의 가능",
+   "primary_metrics": "—",
+   "auxiliary_path": "이노그리드 metric (원 정의)",
+   "auxiliary_signals": "node_load1·load15 / 코어수",
+   "recovery_auxiliary": "완전",
+   "recovery_negotiated": "완전",
+   "note": "—",
+   "implementation": {
+    "status": "partial",
+    "rule_ids": [
+     "RULE-HOST-CPU-HIGH"
+    ],
+    "components": [
+     "C1"
+    ],
+    "source_paths": [
+     "event"
+    ],
+    "note": "HostCPULoadSaturation: node_load1 / 코어 수 > 2, for 5m(문서 판정식 그대로) | [AAE] H-1(10-16) · Prometheus 규칙(deploy/prometheus/aae-doc-rules-host.yml)을 데이터 노드에 둠 · node_exporter 미수집이라 대시보드가 Remote Write로 넣은 주입 값만 판정(수집을 열면 같은 규칙이 실제 값을 판정)"
+   }
+  },
+  {
+   "id": "#14",
+   "group": "manual",
+   "category": "Host Computing Resources",
+   "name": "HostOutOfMemory",
+   "type": "Rule",
+   "severity": "warning",
+   "timing": "사전",
+   "judgement": "정의 가능",
+   "primary_metrics": "—",
+   "auxiliary_path": "이노그리드 metric (원 정의)",
+   "auxiliary_signals": "node_memory_MemAvailable_bytes / MemTotal_bytes",
+   "recovery_auxiliary": "완전",
+   "recovery_negotiated": "완전",
+   "note": "—",
+   "implementation": {
+    "status": "partial",
+    "rule_ids": [
+     "RULE-HOST-OOM"
+    ],
+    "components": [
+     "C1"
+    ],
+    "source_paths": [
+     "event"
+    ],
+    "note": "HostOutOfMemory: MemAvailable / MemTotal < 10%, for 2m(문서 판정식 그대로) | [AAE] H-1(10-16) · Prometheus 규칙(deploy/prometheus/aae-doc-rules-host.yml)을 데이터 노드에 둠 · node_exporter 미수집이라 대시보드가 Remote Write로 넣은 주입 값만 판정(수집을 열면 같은 규칙이 실제 값을 판정)"
+   }
+  },
+  {
+   "id": "#15",
+   "group": "manual",
+   "category": "Host Computing Resources",
+   "name": "HostCPUHighIowait",
+   "type": "AI",
+   "severity": "warning",
+   "timing": "사전",
+   "judgement": "정의 가능",
+   "primary_metrics": "—",
+   "auxiliary_path": "이노그리드 metric (원 정의)",
+   "auxiliary_signals": "rate(node_cpu_seconds_total{iowait})",
+   "recovery_auxiliary": "완전",
+   "recovery_negotiated": "완전",
+   "note": "—",
+   "implementation": {
+    "status": "partial",
+    "rule_ids": [
+     "RULE-HOST-CPU-HIGH"
+    ],
+    "components": [
+     "C1"
+    ],
+    "source_paths": [
+     "event"
+    ],
+    "note": "HostCPUHighIowait: [완화] iowait > 지난 30분 μ+3σ 그리고 IOPS 증가 없음, for 2m(문서 조건 7일 기준선·5m) | [AAE] H-1(10-16) · 완화 조건 규칙(deploy/prometheus/aae-doc-rules-host-ai-relaxed.yml, 문서 조건은 doc-conditions/로 바꿔 끼움)을 데이터 노드에 둠 · node_exporter 미수집이라 주입 값만 판정 · 정의문서 판정은 AI 모델(2차년도) — 판정식의 규칙 부분만 옮김(정의문서 대비 보완 이력 H-1)"
+   }
+  },
+  {
+   "id": "#16",
+   "group": "manual",
+   "category": "Host Computing Resources",
+   "name": "HostCPUIsUnderutilized",
+   "type": "AI",
+   "severity": "info",
+   "timing": "사전",
+   "judgement": "부분 정의",
+   "primary_metrics": "kube_node_status_allocatable{cpu}",
+   "auxiliary_path": "대체 수식 (문서4)",
+   "auxiliary_signals": "node_cpu_seconds_total 역산(allocatable 대체)",
+   "recovery_auxiliary": "완전",
+   "recovery_negotiated": "완전",
+   "note": "kube_node_status_allocatable 미노출 → 역산(문서4)",
+   "implementation": {
+    "status": "partial",
+    "rule_ids": [
+     "RULE-HOST-UNDERUTILIZED"
+    ],
+    "components": [
+     "C1"
+    ],
+    "source_paths": [
+     "event"
+    ],
+    "note": "HostCPUIsUnderutilized: [완화] 10분 평균 CPU 사용률 < 20%가 10분(문서 조건 하루 평균·7일, D11) | [AAE] H-1(10-16) · 완화 조건 규칙(deploy/prometheus/aae-doc-rules-host-ai-relaxed.yml, 문서 조건은 doc-conditions/로 바꿔 끼움)을 데이터 노드에 둠 · node_exporter 미수집이라 주입 값만 판정 · 정의문서 판정은 AI 모델(2차년도) — 판정식의 규칙 부분만 옮김(정의문서 대비 보완 이력 H-1)"
+   }
+  },
+  {
+   "id": "#17",
+   "group": "manual",
+   "category": "Host Computing Resources",
+   "name": "HostMemoryIsUnderutilized",
+   "type": "AI",
+   "severity": "info",
+   "timing": "사전",
+   "judgement": "부분 정의",
+   "primary_metrics": "kube_node_status_allocatable{memory}",
+   "auxiliary_path": "대체 수식 (문서4)",
+   "auxiliary_signals": "MemAvailable / MemTotal_bytes 분모 사용",
+   "recovery_auxiliary": "완전",
+   "recovery_negotiated": "완전",
+   "note": "allocatable 대체(문서4)",
+   "implementation": {
+    "status": "partial",
+    "rule_ids": [
+     "RULE-HOST-UNDERUTILIZED"
+    ],
+    "components": [
+     "C1"
+    ],
+    "source_paths": [
+     "event"
+    ],
+    "note": "HostMemoryIsUnderutilized: [완화] 10분 p99 실사용(Total − Available) < 용량 20%가 10분(문서 조건 하루 p99·7일, D11) | [AAE] H-1(10-16) · 완화 조건 규칙(deploy/prometheus/aae-doc-rules-host-ai-relaxed.yml, 문서 조건은 doc-conditions/로 바꿔 끼움)을 데이터 노드에 둠 · node_exporter 미수집이라 주입 값만 판정 · 정의문서 판정은 AI 모델(2차년도) — 판정식의 규칙 부분만 옮김(정의문서 대비 보완 이력 H-1)"
+   }
+  },
+  {
+   "id": "#18",
+   "group": "manual",
+   "category": "Host Storage & Network",
+   "name": "HostOutOfDiskSpace",
+   "type": "Rule",
+   "severity": "critical",
+   "timing": "사전",
+   "judgement": "정의 가능",
+   "primary_metrics": "—",
+   "auxiliary_path": "이노그리드 metric (원 정의)",
+   "auxiliary_signals": "node_filesystem_avail_bytes / size_bytes",
+   "recovery_auxiliary": "완전",
+   "recovery_negotiated": "완전",
+   "note": "—",
+   "implementation": {
+    "status": "partial",
+    "rule_ids": [
+     "RULE-HOST-DISK-FULL"
+    ],
+    "components": [
+     "C1"
+    ],
+    "source_paths": [
+     "event"
+    ],
+    "note": "HostOutOfDiskSpace: 여유 공간 < 10%(쓰기 가능, fuse·tmpfs·cifs·nfs 제외), for 2m(문서 판정식 그대로) | [AAE] H-1(10-16) · Prometheus 규칙(deploy/prometheus/aae-doc-rules-host.yml)을 데이터 노드에 둠 · node_exporter 미수집이라 대시보드가 Remote Write로 넣은 주입 값만 판정(수집을 열면 같은 규칙이 실제 값을 판정)"
+   }
+  },
+  {
+   "id": "#19",
+   "group": "manual",
+   "category": "Host Storage & Network",
+   "name": "HostOutOfInodes",
+   "type": "Rule",
+   "severity": "critical",
+   "timing": "사전",
+   "judgement": "정의 가능",
+   "primary_metrics": "—",
+   "auxiliary_path": "이노그리드 metric (원 정의)",
+   "auxiliary_signals": "node_filesystem_files_free / files",
+   "recovery_auxiliary": "완전",
+   "recovery_negotiated": "완전",
+   "note": "—",
+   "implementation": {
+    "status": "partial",
+    "rule_ids": [
+     "RULE-HOST-DISK-FULL"
+    ],
+    "components": [
+     "C1"
+    ],
+    "source_paths": [
+     "event"
+    ],
+    "note": "HostOutOfInodes: 잔여 아이노드 < 10%(쓰기 가능, 전체 > 0), for 2m(문서 판정식 그대로) | [AAE] H-1(10-16) · Prometheus 규칙(deploy/prometheus/aae-doc-rules-host.yml)을 데이터 노드에 둠 · node_exporter 미수집이라 대시보드가 Remote Write로 넣은 주입 값만 판정(수집을 열면 같은 규칙이 실제 값을 판정)"
+   }
+  },
+  {
+   "id": "#20",
+   "group": "manual",
+   "category": "Host Storage & Network",
+   "name": "HostNetworkBondDegraded",
+   "type": "Rule",
+   "severity": "warning",
+   "timing": "사후",
+   "judgement": "미노출",
+   "primary_metrics": "node_bonding_slaves · node_bonding_active",
+   "auxiliary_path": "로그 (journald · Loki)",
+   "auxiliary_signals": "journald bonding 링크 상태 로그 + node_network_up{device=slave}",
+   "recovery_auxiliary": "부분",
+   "recovery_negotiated": "부분",
+   "note": "node_bonding_* 미노출",
+   "implementation": {
+    "status": "partial",
+    "rule_ids": [
+     "RULE-NET-BOND-DEGRADED"
+    ],
+    "components": [
+     "C1"
+    ],
+    "source_paths": [
+     "event"
+    ],
+    "note": "HostNetworkBondDegraded: node_bonding_slaves − node_bonding_active > 0, for 1m(문서 판정식 그대로) · EC2(ENI 1개)는 본딩이 없어 실제로는 시계열이 생기지 않음 | [AAE] H-1(10-16) · Prometheus 규칙(deploy/prometheus/aae-doc-rules-host.yml)을 데이터 노드에 둠 · node_exporter 미수집이라 대시보드가 Remote Write로 넣은 주입 값만 판정(수집을 열면 같은 규칙이 실제 값을 판정)"
+   }
+  },
+  {
+   "id": "#21",
+   "group": "manual",
+   "category": "Host Storage & Network",
+   "name": "HostDiskIOSaturation",
+   "type": "Rule",
+   "severity": "warning",
+   "timing": "사전",
+   "judgement": "정의 가능",
+   "primary_metrics": "—",
+   "auxiliary_path": "이노그리드 metric (원 정의)",
+   "auxiliary_signals": "node_disk_io_time_weighted_seconds_total",
+   "recovery_auxiliary": "완전",
+   "recovery_negotiated": "완전",
+   "note": "—",
+   "implementation": {
+    "status": "partial",
+    "rule_ids": [
+     "RULE-HOST-DISK-IO"
+    ],
+    "components": [
+     "C1"
+    ],
+    "source_paths": [
+     "event"
+    ],
+    "note": "HostDiskIOSaturation: rate(node_disk_io_time_weighted_seconds_total[5m]) > 10, for 3m(문서 판정식 그대로, D11) | [AAE] H-1(10-16) · Prometheus 규칙(deploy/prometheus/aae-doc-rules-host.yml)을 데이터 노드에 둠 · node_exporter 미수집이라 대시보드가 Remote Write로 넣은 주입 값만 판정(수집을 열면 같은 규칙이 실제 값을 판정)"
+   }
+  },
+  {
+   "id": "#22",
+   "group": "manual",
+   "category": "Host Storage & Network",
+   "name": "HostDiskMayFillIn24Hours",
+   "type": "AI",
+   "severity": "warning",
+   "timing": "사전",
+   "judgement": "정의 가능",
+   "primary_metrics": "—",
+   "auxiliary_path": "이노그리드 metric (원 정의)",
+   "auxiliary_signals": "predict_linear(node_filesystem_avail_bytes)",
+   "recovery_auxiliary": "완전",
+   "recovery_negotiated": "완전",
+   "note": "—",
+   "implementation": {
+    "status": "partial",
+    "rule_ids": [
+     "RULE-HOST-DISK-FULL"
+    ],
+    "components": [
+     "C1"
+    ],
+    "source_paths": [
+     "event"
+    ],
+    "note": "HostDiskMayFillIn24Hours: [완화] 지난 10분 직선 추세로 24시간 뒤 여유 공간 ≤ 0(문서 조건 7일 추세) | [AAE] H-1(10-16) · 완화 조건 규칙(deploy/prometheus/aae-doc-rules-host-ai-relaxed.yml, 문서 조건은 doc-conditions/로 바꿔 끼움)을 데이터 노드에 둠 · node_exporter 미수집이라 주입 값만 판정 · 정의문서 판정은 AI 모델(2차년도) — 판정식의 규칙 부분만 옮김(정의문서 대비 보완 이력 H-1)"
+   }
+  },
+  {
+   "id": "#23",
+   "group": "manual",
+   "category": "Host Storage & Network",
+   "name": "HostInodesMayFillIn24Hours",
+   "type": "AI",
+   "severity": "warning",
+   "timing": "사전",
+   "judgement": "정의 가능",
+   "primary_metrics": "—",
+   "auxiliary_path": "이노그리드 metric (원 정의)",
+   "auxiliary_signals": "predict_linear(node_filesystem_files_free)",
+   "recovery_auxiliary": "완전",
+   "recovery_negotiated": "완전",
+   "note": "—",
+   "implementation": {
+    "status": "partial",
+    "rule_ids": [
+     "RULE-HOST-DISK-FULL"
+    ],
+    "components": [
+     "C1"
+    ],
+    "source_paths": [
+     "event"
+    ],
+    "note": "HostInodesMayFillIn24Hours: [완화] 지난 10분 기울기 < 0 그리고 24시간 뒤 잔여 ≤ 0, for 5m(문서 조건 1시간·for 1h) | [AAE] H-1(10-16) · 완화 조건 규칙(deploy/prometheus/aae-doc-rules-host-ai-relaxed.yml, 문서 조건은 doc-conditions/로 바꿔 끼움)을 데이터 노드에 둠 · node_exporter 미수집이라 주입 값만 판정 · 정의문서 판정은 AI 모델(2차년도) — 판정식의 규칙 부분만 옮김(정의문서 대비 보완 이력 H-1)"
+   }
+  },
+  {
+   "id": "#24",
+   "group": "manual",
+   "category": "Host Storage & Network",
+   "name": "HostUnusualDiskIO",
+   "type": "AI",
+   "severity": "warning",
+   "timing": "사전",
+   "judgement": "정의 가능",
+   "primary_metrics": "—",
+   "auxiliary_path": "이노그리드 metric (원 정의)",
+   "auxiliary_signals": "node_disk_read/written_bytes·read/write_time baseline 편차",
+   "recovery_auxiliary": "완전",
+   "recovery_negotiated": "완전",
+   "note": "—",
+   "implementation": {
+    "status": "partial",
+    "rule_ids": [
+     "RULE-HOST-DISK-IO"
+    ],
+    "components": [
+     "C1"
+    ],
+    "source_paths": [
+     "event"
+    ],
+    "note": "HostUnusualDiskIO: [완화] 평균 입출력 지연 > 지난 30분 μ+3σ, for 2m(문서 조건 7일 기준선·5m, D11) | [AAE] H-1(10-16) · 완화 조건 규칙(deploy/prometheus/aae-doc-rules-host-ai-relaxed.yml, 문서 조건은 doc-conditions/로 바꿔 끼움)을 데이터 노드에 둠 · node_exporter 미수집이라 주입 값만 판정 · 정의문서 판정은 AI 모델(2차년도) — 판정식의 규칙 부분만 옮김(정의문서 대비 보완 이력 H-1)"
+   }
+  },
+  {
+   "id": "#25",
+   "group": "manual",
+   "category": "Host Storage & Network",
+   "name": "HostUnusualNetworkThroughputIn",
+   "type": "AI",
+   "severity": "warning",
+   "timing": "사전",
+   "judgement": "정의 가능",
+   "primary_metrics": "—",
+   "auxiliary_path": "이노그리드 metric (원 정의)",
+   "auxiliary_signals": "node_network_receive_bytes_total baseline 편차",
+   "recovery_auxiliary": "완전",
+   "recovery_negotiated": "완전",
+   "note": "—",
+   "implementation": {
+    "status": "partial",
+    "rule_ids": [
+     "RULE-NET-ERRORS"
+    ],
+    "components": [
+     "C1"
+    ],
+    "source_paths": [
+     "event"
+    ],
+    "note": "HostUnusualNetworkThroughputIn: [완화] 수신 바이트율과 드롭+에러율이 함께 지난 30분 μ+3σ 초과, for 2m(문서 조건 수신 점유율 > 80%·7일·3m — EC2 ENA는 링크 속도를 내지 않음) | [AAE] H-1(10-16) · 완화 조건 규칙(deploy/prometheus/aae-doc-rules-host-ai-relaxed.yml, 문서 조건은 doc-conditions/로 바꿔 끼움)을 데이터 노드에 둠 · node_exporter 미수집이라 주입 값만 판정 · 정의문서 판정은 AI 모델(2차년도) — 판정식의 규칙 부분만 옮김(정의문서 대비 보완 이력 H-1)"
+   }
+  },
+  {
+   "id": "#26",
+   "group": "manual",
+   "category": "Host Storage & Network",
+   "name": "HostUnusualNetworkThroughputOut",
+   "type": "AI",
+   "severity": "warning",
+   "timing": "사전",
+   "judgement": "정의 가능",
+   "primary_metrics": "—",
+   "auxiliary_path": "이노그리드 metric (원 정의)",
+   "auxiliary_signals": "node_network_transmit_bytes_total baseline 편차",
+   "recovery_auxiliary": "완전",
+   "recovery_negotiated": "완전",
+   "note": "—",
+   "implementation": {
+    "status": "partial",
+    "rule_ids": [
+     "RULE-NET-ERRORS"
+    ],
+    "components": [
+     "C1"
+    ],
+    "source_paths": [
+     "event"
+    ],
+    "note": "HostUnusualNetworkThroughputOut: [완화] 송신 바이트율과 드롭+에러율이 함께 지난 30분 μ+3σ 초과, for 2m(문서 조건 송신 점유율 > 80%·7일·3m — EC2 ENA는 링크 속도를 내지 않음) | [AAE] H-1(10-16) · 완화 조건 규칙(deploy/prometheus/aae-doc-rules-host-ai-relaxed.yml, 문서 조건은 doc-conditions/로 바꿔 끼움)을 데이터 노드에 둠 · node_exporter 미수집이라 주입 값만 판정 · 정의문서 판정은 AI 모델(2차년도) — 판정식의 규칙 부분만 옮김(정의문서 대비 보완 이력 H-1)"
+   }
+  },
+  {
+   "id": "#27",
+   "group": "manual",
+   "category": "Node & Kubelet Status",
+   "name": "KubernetesNodeNotReady",
+   "type": "Rule",
+   "severity": "critical",
+   "timing": "사후",
+   "judgement": "선택 제공(협의)",
+   "primary_metrics": "kube_node_status_condition{condition=Ready}",
+   "auxiliary_path": "K8s Event → 웹훅",
+   "auxiliary_signals": "K8s Event NodeNotReady + AAE API node.status.conditions[Ready] (RDM 폴링 기존) + 이노그리드 health checkpoint node_ready",
+   "recovery_auxiliary": "완전",
+   "recovery_negotiated": "완전",
+   "note": "kube_node_status_condition 대체",
+   "implementation": {
+    "status": "implemented",
+    "rule_ids": [
+     "RULE-NODE-NOT-READY",
+     "RULE-RES-NODE-NOTREADY",
+     "RULE-K8S-NODE-NOTREADY"
+    ],
+    "components": [
+     "C1",
+     "RM-DPE",
+     "RM-C3"
+    ],
+    "source_paths": [
+     "api",
+     "event"
+    ],
+    "note": "K8s API node.conditions[Ready] 60s 폴링 + NodeNotReady Event + 자원 관리 모듈 폴링 규칙 | [AAE] 자원 관리 모듈 K8s 상태 수집기(Phase 3) RULE-K8S-NODE-NOTREADY"
+   }
+  },
+  {
+   "id": "#28",
+   "group": "manual",
+   "category": "Node & Kubelet Status",
+   "name": "KubernetesNodeNetworkUnavailable",
+   "type": "Rule",
+   "severity": "critical",
+   "timing": "사후",
+   "judgement": "선택 제공(협의)",
+   "primary_metrics": "kube_node_status_condition{condition=NetworkUnavailable}",
+   "auxiliary_path": "AAE 자체 K8s API 조회",
+   "auxiliary_signals": "AAE API node.conditions[NetworkUnavailable]",
+   "recovery_auxiliary": "완전",
+   "recovery_negotiated": "완전",
+   "note": "—",
+   "implementation": {
+    "status": "implemented",
+    "rule_ids": [
+     "RULE-K8S-NODE-NETWORK-UNAVAILABLE"
+    ],
+    "components": [
+     "RM-C3"
+    ],
+    "source_paths": [
+     "api"
+    ],
+    "note": "[AAE] 자원 관리 모듈 K8s 상태 수집기(Phase 3) RULE-K8S-NODE-NETWORK-UNAVAILABLE"
+   }
+  },
+  {
+   "id": "#29",
+   "group": "manual",
+   "category": "Node & Kubelet Status",
+   "name": "KubeletDown",
+   "type": "Rule",
+   "severity": "critical",
+   "timing": "사후",
+   "judgement": "선택 제공(협의)",
+   "primary_metrics": "up{job=kubelet}",
+   "auxiliary_path": "AAE 자체 K8s API 조회",
+   "auxiliary_signals": "AAE API node Ready=Unknown + lastHeartbeatTime 경과 + Prometheus up{job=kubelet}(수집스택 자기관측)",
+   "recovery_auxiliary": "완전",
+   "recovery_negotiated": "완전",
+   "note": "up{job=kubelet}는 수집스택 자기관측으로 노출 여지",
+   "implementation": {
+    "status": "implemented",
+    "rule_ids": [
+     "RULE-KUBELET-DOWN",
+     "RULE-K8S-KUBELET-DOWN"
+    ],
+    "components": [
+     "C1",
+     "RM-C3"
+    ],
+    "source_paths": [
+     "event",
+     "api"
+    ],
+    "note": "Ready=Unknown 또는 lastHeartbeatTime 경과 + KubeletDown alert | [AAE] 자원 관리 모듈 K8s 상태 수집기(Phase 3) RULE-K8S-KUBELET-DOWN · 판정 대체(정의문서 대비 보완 이력 A)"
+   }
+  },
+  {
+   "id": "#30",
+   "group": "manual",
+   "category": "Node & Kubelet Status",
+   "name": "KubeletInstanceUnreachable",
+   "type": "Rule",
+   "severity": "critical",
+   "timing": "사후",
+   "judgement": "선택 제공(협의)",
+   "primary_metrics": "up{job=kubelet} (instance별)",
+   "auxiliary_path": "AAE 자체 K8s API 조회",
+   "auxiliary_signals": "#29와 동일 신호 + node_exporter 동시 부재(OBS-01)",
+   "recovery_auxiliary": "완전",
+   "recovery_negotiated": "완전",
+   "note": "—",
+   "implementation": {
+    "status": "implemented",
+    "rule_ids": [
+     "RULE-K8S-KUBELET-DOWN"
+    ],
+    "components": [
+     "RM-C3"
+    ],
+    "source_paths": [
+     "api"
+    ],
+    "note": "인스턴스(노드)별로 같은 규칙 | [AAE] 자원 관리 모듈 K8s 상태 수집기(Phase 3) RULE-K8S-KUBELET-DOWN · 판정 대체(정의문서 대비 보완 이력 A)"
+   }
+  },
+  {
+   "id": "#31",
+   "group": "manual",
+   "category": "Node & Kubelet Status",
+   "name": "KubernetesNodeMemoryPressure",
+   "type": "Rule",
+   "severity": "critical",
+   "timing": "사전",
+   "judgement": "선택 제공(협의)",
+   "primary_metrics": "kube_node_status_condition{condition=MemoryPressure}",
+   "auxiliary_path": "AAE 자체 K8s API 조회",
+   "auxiliary_signals": "AAE API node.conditions[MemoryPressure] + node_memory_MemAvailable(E)",
+   "recovery_auxiliary": "완전",
+   "recovery_negotiated": "완전",
+   "note": "condition 없이도 node_exporter로 사전 판정 가능",
+   "implementation": {
+    "status": "implemented",
+    "rule_ids": [
+     "RULE-NODE-PRESSURE",
+     "RULE-K8S-NODE-MEMORY-PRESSURE"
+    ],
+    "components": [
+     "C1",
+     "RM-C3"
+    ],
+    "source_paths": [
+     "event",
+     "api"
+    ],
+    "note": "[AAE] 자원 관리 모듈 K8s 상태 수집기(Phase 3) RULE-K8S-NODE-MEMORY-PRESSURE"
+   }
+  },
+  {
+   "id": "#32",
+   "group": "manual",
+   "category": "Node & Kubelet Status",
+   "name": "KubernetesNodeDiskPressure",
+   "type": "Rule",
+   "severity": "critical",
+   "timing": "사전",
+   "judgement": "선택 제공(협의)",
+   "primary_metrics": "kube_node_status_condition{condition=DiskPressure}",
+   "auxiliary_path": "AAE 자체 K8s API 조회",
+   "auxiliary_signals": "AAE API node.conditions[DiskPressure] + node_filesystem_avail(E)",
+   "recovery_auxiliary": "완전",
+   "recovery_negotiated": "완전",
+   "note": "—",
+   "implementation": {
+    "status": "implemented",
+    "rule_ids": [
+     "RULE-NODE-PRESSURE",
+     "RULE-K8S-NODE-DISK-PRESSURE"
+    ],
+    "components": [
+     "C1",
+     "RM-C3"
+    ],
+    "source_paths": [
+     "event",
+     "api"
+    ],
+    "note": "[AAE] 자원 관리 모듈 K8s 상태 수집기(Phase 3) RULE-K8S-NODE-DISK-PRESSURE"
+   }
+  },
+  {
+   "id": "#33",
+   "group": "manual",
+   "category": "Node & Kubelet Status",
+   "name": "KubeNodeReadinessFlapping",
+   "type": "Rule",
+   "severity": "warning",
+   "timing": "사후",
+   "judgement": "선택 제공(협의)",
+   "primary_metrics": "kube_node_status_condition{Ready} 전이 횟수",
+   "auxiliary_path": "AAE 자체 K8s API 조회",
+   "auxiliary_signals": "AAE API Ready condition 전이 횟수/윈도우 + Event NodeReady/NodeNotReady 반복",
+   "recovery_auxiliary": "완전",
+   "recovery_negotiated": "완전",
+   "note": "—",
+   "implementation": {
+    "status": "implemented",
+    "rule_ids": [
+     "RULE-K8S-NODE-READY-FLAPPING"
+    ],
+    "components": [
+     "RM-C3"
+    ],
+    "source_paths": [
+     "api"
+    ],
+    "note": "Ready 전이 횟수/창 | [AAE] 자원 관리 모듈 K8s 상태 수집기(Phase 3) RULE-K8S-NODE-READY-FLAPPING"
+   }
+  },
+  {
+   "id": "#34",
+   "group": "manual",
+   "category": "Node & Kubelet Status",
+   "name": "KubernetesNodeOutOfPodCapacity",
+   "type": "Rule",
+   "severity": "warning",
+   "timing": "사전",
+   "judgement": "선택 제공(협의)",
+   "primary_metrics": "kube_node_status_allocatable{resource=pods} · kube_pod_status_phase{Running}",
+   "auxiliary_path": "AAE 자체 K8s API 조회",
+   "auxiliary_signals": "AAE API node.status.allocatable.pods vs Running Pod 수",
+   "recovery_auxiliary": "완전",
+   "recovery_negotiated": "완전",
+   "note": "—",
+   "implementation": {
+    "status": "implemented",
+    "rule_ids": [
+     "RULE-K8S-NODE-POD-CAPACITY"
+    ],
+    "components": [
+     "RM-C3"
+    ],
+    "source_paths": [
+     "api"
+    ],
+    "note": "allocatable.pods 대비 Running Pod 수 | [AAE] 자원 관리 모듈 K8s 상태 수집기(Phase 3) RULE-K8S-NODE-POD-CAPACITY"
+   }
+  },
+  {
+   "id": "#35",
+   "group": "manual",
+   "category": "Node & Kubelet Status",
+   "name": "KubeletClientCertificateRenewalErrors",
+   "type": "Rule",
+   "severity": "warning",
+   "timing": "사전",
+   "judgement": "선택 제공(협의)",
+   "primary_metrics": "kubelet_certificate_manager_client_expiration_renew_errors",
+   "auxiliary_path": "로그 (journald · Loki)",
+   "auxiliary_signals": "journald kubelet 로그 'certificate' renew 실패 패턴",
+   "recovery_auxiliary": "부분",
+   "recovery_negotiated": "완전",
+   "note": "kubelet_certificate_manager_* 미노출 → 로그 패턴",
+   "implementation": {
+    "status": "partial",
+    "rule_ids": [
+     "RULE-KUBELET-CERT-RENEWAL"
+    ],
+    "components": [
+     "C1"
+    ],
+    "source_paths": [
+     "event"
+    ],
+    "note": "KubeletClientCertificateRenewalErrors: increase(…client_expiration_renew_errors[5m]) > 0, for 15m(문서 판정식 그대로) | [AAE] D11(10-13) · node_exporter·kubelet·cAdvisor 미수집이라 Prometheus 규칙 파일(deploy/prometheus/aae-doc-rules-d11.yml)만 두고 alert 이름을 분류"
+   }
+  },
+  {
+   "id": "#36",
+   "group": "manual",
+   "category": "Node & Kubelet Status",
+   "name": "KubeletServerCertificateRenewalErrors",
+   "type": "Rule",
+   "severity": "warning",
+   "timing": "사전",
+   "judgement": "선택 제공(협의)",
+   "primary_metrics": "kubelet_certificate_manager_server_expiration_renew_errors",
+   "auxiliary_path": "로그 (journald · Loki)",
+   "auxiliary_signals": "#35와 동일 (server cert 패턴)",
+   "recovery_auxiliary": "부분",
+   "recovery_negotiated": "완전",
+   "note": "—",
+   "implementation": {
+    "status": "partial",
+    "rule_ids": [
+     "RULE-KUBELET-CERT-RENEWAL"
+    ],
+    "components": [
+     "C1"
+    ],
+    "source_paths": [
+     "event"
+    ],
+    "note": "KubeletServerCertificateRenewalErrors: increase(kubelet_server_expiration_renew_errors[5m]) > 0, for 15m(문서 판정식 그대로) | [AAE] D11(10-13) · node_exporter·kubelet·cAdvisor 미수집이라 Prometheus 규칙 파일(deploy/prometheus/aae-doc-rules-d11.yml)만 두고 alert 이름을 분류"
+   }
+  },
+  {
+   "id": "#37",
+   "group": "manual",
+   "category": "Node & Kubelet Status",
+   "name": "KubeNodeEviction",
+   "type": "Rule",
+   "severity": "info",
+   "timing": "사후",
+   "judgement": "선택 제공(협의)",
+   "primary_metrics": "kubelet_evictions",
+   "auxiliary_path": "K8s Event → 웹훅",
+   "auxiliary_signals": "K8s Event Evicted(reason: MemoryPressure/DiskPressure)",
+   "recovery_auxiliary": "완전",
+   "recovery_negotiated": "완전",
+   "note": "kubelet_evictions 대체",
+   "implementation": {
+    "status": "implemented",
+    "rule_ids": [
+     "RULE-POD-EVICTED",
+     "RULE-K8S-POD-EVICTED"
+    ],
+    "components": [
+     "C1",
+     "RM-C3"
+    ],
+    "source_paths": [
+     "event",
+     "api"
+    ],
+    "note": "Evicted Event | [AAE] 자원 관리 모듈 K8s 상태 수집기(Phase 3) RULE-K8S-POD-EVICTED · 판정 대체(정의문서 대비 보완 이력 A)"
+   }
+  },
+  {
+   "id": "#38",
+   "group": "manual",
+   "category": "Node & Kubelet Status",
+   "name": "KubeletPlegDurationHigh",
+   "type": "AI",
+   "severity": "warning",
+   "timing": "사전",
+   "judgement": "부분 정의",
+   "primary_metrics": "kubelet_pleg_relist_duration_seconds_bucket",
+   "auxiliary_path": "로그 (journald · Loki)",
+   "auxiliary_signals": "journald kubelet 로그 'PLEG is not healthy' + Node Ready 전이",
+   "recovery_auxiliary": "부분",
+   "recovery_negotiated": "완전",
+   "note": "latency 분포는 kubelet /metrics 없이는 불가 → 요청 항목",
+   "implementation": {
+    "status": "partial",
+    "rule_ids": [
+     "RULE-KUBELET-PLEG-SLOW"
+    ],
+    "components": [
+     "C1"
+    ],
+    "source_paths": [
+     "event"
+    ],
+    "note": "KubeletPlegDurationHigh: PLEG relist p99 ≥ 10초, for 5m | [AAE] D11(10-13) · node_exporter·kubelet·cAdvisor 미수집이라 Prometheus 규칙 파일(deploy/prometheus/aae-doc-rules-d11.yml)만 두고 alert 이름을 분류 · 정의문서 판정은 AI 모델(2차년도) — 판정식의 규칙 부분만 옮김(정의문서 대비 보완 이력 D11)"
+   }
+  },
+  {
+   "id": "#39",
+   "group": "manual",
+   "category": "Node & Kubelet Status",
+   "name": "KubeletPodStartUpLatencyHigh",
+   "type": "AI",
+   "severity": "warning",
+   "timing": "사전",
+   "judgement": "부분 정의",
+   "primary_metrics": "kubelet_pod_start_duration_seconds_bucket · kubelet_pod_worker_duration_seconds_bucket",
+   "auxiliary_path": "metric 재조합 · 데이터 제품",
+   "auxiliary_signals": "container_start_time_seconds − AAE API pod.metadata.creationTimestamp",
+   "recovery_auxiliary": "부분",
+   "recovery_negotiated": "완전",
+   "note": "kubelet_pod_start_duration 없이 근사값 산출",
+   "implementation": {
+    "status": "partial",
+    "rule_ids": [
+     "RULE-K8S-POD-START-SLOW"
+    ],
+    "components": [
+     "RM-C3"
+    ],
+    "source_paths": [
+     "api"
+    ],
+    "note": "자원 관리 모듈 K8s 상태 수집기: 스케줄된 뒤 시작하지 못한 Pod의 경과 시간 > 클러스터 시작 시간 μ+3σ(표본 10 미만이면 기본값), for 15m | [AAE] D11(10-13) · 정의문서 판정은 AI 모델(2차년도) — 판정식의 규칙 부분만 옮김(정의문서 대비 보완 이력 D11)"
+   }
+  },
+  {
+   "id": "#40",
+   "group": "manual",
+   "category": "Pod & Container Health",
+   "name": "KubernetesPodNotHealthy",
+   "type": "Rule",
+   "severity": "critical",
+   "timing": "사후",
+   "judgement": "선택 제공(협의)",
+   "primary_metrics": "kube_pod_status_phase{phase=~Pending|Unknown|Failed}",
+   "auxiliary_path": "K8s Event → 웹훅",
+   "auxiliary_signals": "K8s Event(BackOff·Failed·Unhealthy) + AAE API pod.status.phase(Pending/Unknown/Failed) 지속",
+   "recovery_auxiliary": "완전",
+   "recovery_negotiated": "완전",
+   "note": "kube_pod_status_phase 대체 — RDM이 이미 Pod 조회",
+   "implementation": {
+    "status": "implemented",
+    "rule_ids": [
+     "RULE-POD-NOT-HEALTHY",
+     "RULE-K8S-POD-NOT-HEALTHY"
+    ],
+    "components": [
+     "C1",
+     "RM-C3"
+    ],
+    "source_paths": [
+     "event",
+     "api"
+    ],
+    "note": "Unhealthy/Failed Event + Pending/Unknown/Failed phase 지속(폴링 3회) | [AAE] 자원 관리 모듈 K8s 상태 수집기(Phase 3) RULE-K8S-POD-NOT-HEALTHY"
+   }
+  },
+  {
+   "id": "#41",
+   "group": "manual",
+   "category": "Pod & Container Health",
+   "name": "KubernetesStatefulSetDown",
+   "type": "Rule",
+   "severity": "critical",
+   "timing": "사후",
+   "judgement": "선택 제공(협의)",
+   "primary_metrics": "kube_statefulset_status_replicas_ready · kube_statefulset_replicas",
+   "auxiliary_path": "AAE 자체 K8s API 조회",
+   "auxiliary_signals": "AAE API statefulset.status.readyReplicas vs replicas",
+   "recovery_auxiliary": "완전",
+   "recovery_negotiated": "완전",
+   "note": "—",
+   "implementation": {
+    "status": "implemented",
+    "rule_ids": [
+     "RULE-K8S-STATEFULSET-DOWN"
+    ],
+    "components": [
+     "RM-C3"
+    ],
+    "source_paths": [
+     "api"
+    ],
+    "note": "[AAE] 자원 관리 모듈 K8s 상태 수집기(Phase 3) RULE-K8S-STATEFULSET-DOWN"
+   }
+  },
+  {
+   "id": "#42",
+   "group": "manual",
+   "category": "Pod & Container Health",
+   "name": "KubernetesContainerOomKiller",
+   "type": "Rule",
+   "severity": "warning",
+   "timing": "사후",
+   "judgement": "선택 제공(협의)",
+   "primary_metrics": "kube_pod_container_status_last_terminated_reason{reason=OOMKilled}",
+   "auxiliary_path": "metric 재조합 · 데이터 제품",
+   "auxiliary_signals": "container_oom_events_total 증가 + K8s Event OOMKilled (현재 ADR RULE-POD-OOM 경로)",
+   "recovery_auxiliary": "완전",
+   "recovery_negotiated": "완전",
+   "note": "cAdvisor 실측 표본 존재 → metric 경로로 확정",
+   "implementation": {
+    "status": "implemented",
+    "rule_ids": [
+     "RULE-POD-OOM",
+     "RULE-K8S-POD-OOM"
+    ],
+    "components": [
+     "C1",
+     "RM-C3"
+    ],
+    "source_paths": [
+     "event",
+     "api"
+    ],
+    "note": "OOMKilled Event/alert. container_oom_events_total 은 cAdvisor 수신 후 교차검증 | [AAE] 자원 관리 모듈 K8s 상태 수집기(Phase 3) RULE-K8S-POD-OOM · 판정 대체(정의문서 대비 보완 이력 A)"
+   }
+  },
+  {
+   "id": "#43",
+   "group": "manual",
+   "category": "Pod & Container Health",
+   "name": "KubernetesPodCrashLooping",
+   "type": "Rule",
+   "severity": "warning",
+   "timing": "사후",
+   "judgement": "선택 제공(협의)",
+   "primary_metrics": "kube_pod_container_status_restarts_total",
+   "auxiliary_path": "K8s Event → 웹훅",
+   "auxiliary_signals": "K8s Event BackOff(CrashLoopBackOff) + container_start_time_seconds 재설정 N회/윈도우",
+   "recovery_auxiliary": "완전",
+   "recovery_negotiated": "완전",
+   "note": "restarts_total 대체",
+   "implementation": {
+    "status": "implemented",
+    "rule_ids": [
+     "RULE-POD-CRASHLOOP",
+     "RULE-K8S-POD-CRASHLOOP"
+    ],
+    "components": [
+     "C1",
+     "RM-C3"
+    ],
+    "source_paths": [
+     "event",
+     "api"
+    ],
+    "note": "BackOff Event / KubePodCrashLooping alert | [AAE] 자원 관리 모듈 K8s 상태 수집기(Phase 3) RULE-K8S-POD-CRASHLOOP · 판정 대체(정의문서 대비 보완 이력 A)"
+   }
+  },
+  {
+   "id": "#44",
+   "group": "manual",
+   "category": "Pod & Container Health",
+   "name": "KubernetesReplicaSetReplicasMismatch",
+   "type": "Rule",
+   "severity": "warning",
+   "timing": "사후",
+   "judgement": "선택 제공(협의)",
+   "primary_metrics": "kube_replicaset_spec_replicas · kube_replicaset_status_ready_replicas",
+   "auxiliary_path": "AAE 자체 K8s API 조회",
+   "auxiliary_signals": "AAE API replicaset.spec.replicas vs status.readyReplicas 지속",
+   "recovery_auxiliary": "완전",
+   "recovery_negotiated": "완전",
+   "note": "—",
+   "implementation": {
+    "status": "implemented",
+    "rule_ids": [
+     "RULE-REPLICAS-MISMATCH",
+     "RULE-K8S-REPLICAS-MISMATCH"
+    ],
+    "components": [
+     "C1",
+     "RM-C3"
+    ],
+    "source_paths": [
+     "event",
+     "api"
+    ],
+    "note": "ReplicaSet | [AAE] 자원 관리 모듈 K8s 상태 수집기(Phase 3) RULE-K8S-REPLICAS-MISMATCH"
+   }
+  },
+  {
+   "id": "#45",
+   "group": "manual",
+   "category": "Pod & Container Health",
+   "name": "KubernetesDeploymentReplicasMismatch",
+   "type": "Rule",
+   "severity": "warning",
+   "timing": "사후",
+   "judgement": "선택 제공(협의)",
+   "primary_metrics": "kube_deployment_spec_replicas · kube_deployment_status_replicas_available",
+   "auxiliary_path": "AAE 자체 K8s API 조회",
+   "auxiliary_signals": "AAE API deployment.spec.replicas vs status.availableReplicas 지속",
+   "recovery_auxiliary": "완전",
+   "recovery_negotiated": "완전",
+   "note": "—",
+   "implementation": {
+    "status": "implemented",
+    "rule_ids": [
+     "RULE-REPLICAS-MISMATCH",
+     "RULE-K8S-REPLICAS-MISMATCH"
+    ],
+    "components": [
+     "C1",
+     "RM-C3"
+    ],
+    "source_paths": [
+     "event",
+     "api"
+    ],
+    "note": "Deployment | [AAE] 자원 관리 모듈 K8s 상태 수집기(Phase 3) RULE-K8S-REPLICAS-MISMATCH"
+   }
+  },
+  {
+   "id": "#46",
+   "group": "manual",
+   "category": "Pod & Container Health",
+   "name": "KubernetesStatefulSetReplicasMismatch",
+   "type": "Rule",
+   "severity": "warning",
+   "timing": "사후",
+   "judgement": "선택 제공(협의)",
+   "primary_metrics": "kube_statefulset_status_replicas · kube_statefulset_replicas",
+   "auxiliary_path": "AAE 자체 K8s API 조회",
+   "auxiliary_signals": "AAE API statefulset.status.replicas vs readyReplicas",
+   "recovery_auxiliary": "완전",
+   "recovery_negotiated": "완전",
+   "note": "—",
+   "implementation": {
+    "status": "implemented",
+    "rule_ids": [
+     "RULE-REPLICAS-MISMATCH",
+     "RULE-K8S-REPLICAS-MISMATCH"
+    ],
+    "components": [
+     "C1",
+     "RM-C3"
+    ],
+    "source_paths": [
+     "event",
+     "api"
+    ],
+    "note": "StatefulSet | [AAE] 자원 관리 모듈 K8s 상태 수집기(Phase 3) RULE-K8S-REPLICAS-MISMATCH"
+   }
+  },
+  {
+   "id": "#47",
+   "group": "manual",
+   "category": "Generation & Rollout Control",
+   "name": "KubernetesDeploymentGenerationMismatch",
+   "type": "Rule",
+   "severity": "critical",
+   "timing": "사후",
+   "judgement": "선택 제공(협의)",
+   "primary_metrics": "kube_deployment_status_observed_generation · kube_deployment_metadata_generation",
+   "auxiliary_path": "AAE 자체 K8s API 조회",
+   "auxiliary_signals": "AAE API deployment.metadata.generation ≠ status.observedGeneration",
+   "recovery_auxiliary": "완전",
+   "recovery_negotiated": "완전",
+   "note": "—",
+   "implementation": {
+    "status": "implemented",
+    "rule_ids": [
+     "RULE-GENERATION-MISMATCH",
+     "RULE-K8S-GENERATION-MISMATCH"
+    ],
+    "components": [
+     "C1",
+     "RM-C3"
+    ],
+    "source_paths": [
+     "event",
+     "api"
+    ],
+    "note": "[AAE] 자원 관리 모듈 K8s 상태 수집기(Phase 3) RULE-K8S-GENERATION-MISMATCH"
+   }
+  },
+  {
+   "id": "#48",
+   "group": "manual",
+   "category": "Generation & Rollout Control",
+   "name": "KubernetesStatefulSetGenerationMismatch",
+   "type": "Rule",
+   "severity": "critical",
+   "timing": "사후",
+   "judgement": "선택 제공(협의)",
+   "primary_metrics": "kube_statefulset_status_observed_generation · kube_statefulset_metadata_generation",
+   "auxiliary_path": "AAE 자체 K8s API 조회",
+   "auxiliary_signals": "AAE API statefulset generation ≠ observedGeneration",
+   "recovery_auxiliary": "완전",
+   "recovery_negotiated": "완전",
+   "note": "—",
+   "implementation": {
+    "status": "implemented",
+    "rule_ids": [
+     "RULE-GENERATION-MISMATCH",
+     "RULE-K8S-GENERATION-MISMATCH"
+    ],
+    "components": [
+     "C1",
+     "RM-C3"
+    ],
+    "source_paths": [
+     "event",
+     "api"
+    ],
+    "note": "[AAE] 자원 관리 모듈 K8s 상태 수집기(Phase 3) RULE-K8S-GENERATION-MISMATCH"
+   }
+  },
+  {
+   "id": "#49",
+   "group": "manual",
+   "category": "Generation & Rollout Control",
+   "name": "KubernetesDaemonSetMisscheduled",
+   "type": "Rule",
+   "severity": "critical",
+   "timing": "사후",
+   "judgement": "선택 제공(협의)",
+   "primary_metrics": "kube_daemonset_status_number_misscheduled",
+   "auxiliary_path": "AAE 자체 K8s API 조회",
+   "auxiliary_signals": "AAE API daemonset.status.numberMisscheduled > 0",
+   "recovery_auxiliary": "완전",
+   "recovery_negotiated": "완전",
+   "note": "—",
+   "implementation": {
+    "status": "implemented",
+    "rule_ids": [
+     "RULE-DAEMONSET-MISSCHEDULED",
+     "RULE-K8S-DAEMONSET-MISSCHEDULED"
+    ],
+    "components": [
+     "C1",
+     "RM-C3"
+    ],
+    "source_paths": [
+     "event",
+     "api"
+    ],
+    "note": "[AAE] 자원 관리 모듈 K8s 상태 수집기(Phase 3) RULE-K8S-DAEMONSET-MISSCHEDULED"
+   }
+  },
+  {
+   "id": "#50",
+   "group": "manual",
+   "category": "Generation & Rollout Control",
+   "name": "KubernetesStatefulSetUpdateNotRolledOut",
+   "type": "Rule",
+   "severity": "warning",
+   "timing": "사후",
+   "judgement": "선택 제공(협의)",
+   "primary_metrics": "kube_statefulset_status_current_revision · update_revision · status_replicas_updated",
+   "auxiliary_path": "K8s Event → 웹훅",
+   "auxiliary_signals": "AAE API currentRevision ≠ updateRevision 지속 + Event ProgressDeadlineExceeded",
+   "recovery_auxiliary": "완전",
+   "recovery_negotiated": "완전",
+   "note": "—",
+   "implementation": {
+    "status": "implemented",
+    "rule_ids": [
+     "RULE-ROLLOUT-STUCK",
+     "RULE-K8S-ROLLOUT-STUCK"
+    ],
+    "components": [
+     "C1",
+     "RM-C3"
+    ],
+    "source_paths": [
+     "event",
+     "api"
+    ],
+    "note": "STS currentRevision≠updateRevision 지속 | [AAE] 자원 관리 모듈 K8s 상태 수집기(Phase 3) RULE-K8S-ROLLOUT-STUCK"
+   }
+  },
+  {
+   "id": "#51",
+   "group": "manual",
+   "category": "Generation & Rollout Control",
+   "name": "KubernetesDaemonSetRolloutStuck",
+   "type": "Rule",
+   "severity": "warning",
+   "timing": "사후",
+   "judgement": "선택 제공(협의)",
+   "primary_metrics": "kube_daemonset_status_number_ready · desired_number_scheduled · current_number_scheduled",
+   "auxiliary_path": "K8s Event → 웹훅",
+   "auxiliary_signals": "AAE API daemonset numberReady < desiredNumberScheduled 지속 + Event FailedCreate/BackOff",
+   "recovery_auxiliary": "완전",
+   "recovery_negotiated": "완전",
+   "note": "—",
+   "implementation": {
+    "status": "implemented",
+    "rule_ids": [
+     "RULE-ROLLOUT-STUCK",
+     "RULE-K8S-ROLLOUT-STUCK"
+    ],
+    "components": [
+     "C1",
+     "RM-C3"
+    ],
+    "source_paths": [
+     "event",
+     "api"
+    ],
+    "note": "DS numberReady<desired 지속 | [AAE] 자원 관리 모듈 K8s 상태 수집기(Phase 3) RULE-K8S-ROLLOUT-STUCK"
+   }
+  },
+  {
+   "id": "#52",
+   "group": "manual",
+   "category": "Jobs & CronJobs",
+   "name": "KubernetesCronJobFailing",
+   "type": "Rule",
+   "severity": "critical",
+   "timing": "사후",
+   "judgement": "선택 제공(협의)",
+   "primary_metrics": "kube_cronjob_status_last_schedule_time · last_successful_time · kube_job_status_failed",
+   "auxiliary_path": "K8s Event → 웹훅",
+   "auxiliary_signals": "K8s Event(Job Failed·BackoffLimitExceeded) + AAE API cronjob.status.lastSuccessfulTime 정체",
+   "recovery_auxiliary": "완전",
+   "recovery_negotiated": "완전",
+   "note": "—",
+   "implementation": {
+    "status": "implemented",
+    "rule_ids": [
+     "RULE-JOB-FAILED",
+     "RULE-K8S-CRONJOB-FAILING"
+    ],
+    "components": [
+     "C1",
+     "RM-C3"
+    ],
+    "source_paths": [
+     "event",
+     "api"
+    ],
+    "note": "최근 자식 Job 실패 | [AAE] 자원 관리 모듈 K8s 상태 수집기(Phase 3) RULE-K8S-CRONJOB-FAILING"
+   }
+  },
+  {
+   "id": "#53",
+   "group": "manual",
+   "category": "Jobs & CronJobs",
+   "name": "KubernetesJobFailed",
+   "type": "Rule",
+   "severity": "warning",
+   "timing": "사후",
+   "judgement": "선택 제공(협의)",
+   "primary_metrics": "kube_job_status_failed · kube_job_owner",
+   "auxiliary_path": "K8s Event → 웹훅",
+   "auxiliary_signals": "K8s Event BackoffLimitExceeded + AAE API job.status.failed + (Volcano) volcano_job_retry_counts",
+   "recovery_auxiliary": "완전",
+   "recovery_negotiated": "완전",
+   "note": "Volcano Job은 metric으로 직접 관측",
+   "implementation": {
+    "status": "implemented",
+    "rule_ids": [
+     "RULE-JOB-FAILED",
+     "RULE-K8S-JOB-FAILED"
+    ],
+    "components": [
+     "C1",
+     "RM-C3"
+    ],
+    "source_paths": [
+     "event",
+     "api"
+    ],
+    "note": "Volcano Job metric은 Prometheus 연동 후 | [AAE] 자원 관리 모듈 K8s 상태 수집기(Phase 3) RULE-K8S-JOB-FAILED"
+   }
+  },
+  {
+   "id": "#54",
+   "group": "manual",
+   "category": "Jobs & CronJobs",
+   "name": "KubernetesJobNotStarting",
+   "type": "Rule",
+   "severity": "warning",
+   "timing": "사전",
+   "judgement": "선택 제공(협의)",
+   "primary_metrics": "kube_job_status_start_time · kube_job_status_active",
+   "auxiliary_path": "K8s Event → 웹훅",
+   "auxiliary_signals": "K8s Event FailedScheduling + volcano_unschedule_job_count·pod_group_pending + AAE API job.status.active=0",
+   "recovery_auxiliary": "완전",
+   "recovery_negotiated": "완전",
+   "note": "—",
+   "implementation": {
+    "status": "implemented",
+    "rule_ids": [
+     "RULE-JOB-NOT-STARTING",
+     "RULE-K8S-JOB-NOT-STARTING"
+    ],
+    "components": [
+     "C1",
+     "RM-C3"
+    ],
+    "source_paths": [
+     "event",
+     "api"
+    ],
+    "note": "FailedScheduling Event + active=0 지속 | [AAE] 자원 관리 모듈 K8s 상태 수집기(Phase 3) RULE-K8S-JOB-NOT-STARTING"
+   }
+  },
+  {
+   "id": "#55",
+   "group": "manual",
+   "category": "Jobs & CronJobs",
+   "name": "KubernetesJobSlowCompletion",
+   "type": "AI",
+   "severity": "critical",
+   "timing": "사후",
+   "judgement": "부분 정의",
+   "primary_metrics": "kube_job_status_start_time · kube_job_spec_completions",
+   "auxiliary_path": "대체 수식 (문서4)",
+   "auxiliary_signals": "container_start_time_seconds 기준 경과 시간 + volcano_e2e_job_scheduling_duration",
+   "recovery_auxiliary": "완전",
+   "recovery_negotiated": "완전",
+   "note": "job_start_time 대체(문서4)",
+   "implementation": {
+    "status": "partial",
+    "rule_ids": [
+     "RULE-JOB-SLOW-COMPLETION"
+    ],
+    "components": [
+     "C1"
+    ],
+    "source_paths": [
+     "event"
+    ],
+    "note": "KubeJobNotCompleted alert 경로 (AI 항목) | [AAE] 정의문서 판정은 AI 모델(2차년도) — 규칙·alert 대체 경로만"
+   }
+  },
+  {
+   "id": "#56",
+   "group": "manual",
+   "category": "Jobs & CronJobs",
+   "name": "KubernetesCronJobTooLong",
+   "type": "AI",
+   "severity": "warning",
+   "timing": "사전",
+   "judgement": "선택 제공(협의)",
+   "primary_metrics": "kube_cronjob_status_active · kube_cronjob_spec_suspend · kube_job_status_completion_time",
+   "auxiliary_path": "AAE 자체 K8s API 조회",
+   "auxiliary_signals": "AAE API cronjob.status.active 지속 시간 vs 과거 분포",
+   "recovery_auxiliary": "완전",
+   "recovery_negotiated": "완전",
+   "note": "—",
+   "implementation": {
+    "status": "partial",
+    "rule_ids": [
+     "RULE-K8S-CRONJOB-TOO-LONG"
+    ],
+    "components": [
+     "RM-C3"
+    ],
+    "source_paths": [
+     "api"
+    ],
+    "note": "자원 관리 모듈 K8s 상태 수집기: 실행 중 Job 경과 > 그 CronJob 과거 실행 시간 μ+3σ(표본 10 이상, 엄격한 >), 즉시. 표본은 수집기가 쌓는다(K8s는 Job 3개만 남김) | [AAE] D11(10-13) · 정의문서 판정은 AI 모델(2차년도) — 판정식의 규칙 부분만 옮김(정의문서 대비 보완 이력 D11)"
+   }
+  },
+  {
+   "id": "#57",
+   "group": "manual",
+   "category": "Storage & Persistent Volumes",
+   "name": "KubernetesPersistentVolumeError",
+   "type": "Rule",
+   "severity": "critical",
+   "timing": "사후",
+   "judgement": "선택 제공(협의)",
+   "primary_metrics": "kube_persistentvolume_status_phase{phase=~Failed|Pending}",
+   "auxiliary_path": "K8s Event → 웹훅",
+   "auxiliary_signals": "K8s Event VolumeFailed·FailedMount·FailedAttachVolume + AAE API pv.status.phase=Failed",
+   "recovery_auxiliary": "완전",
+   "recovery_negotiated": "완전",
+   "note": "—",
+   "implementation": {
+    "status": "implemented",
+    "rule_ids": [
+     "RULE-PV-ERROR",
+     "RULE-K8S-PV-ERROR"
+    ],
+    "components": [
+     "C1",
+     "RM-C3"
+    ],
+    "source_paths": [
+     "event",
+     "api"
+    ],
+    "note": "[AAE] 자원 관리 모듈 K8s 상태 수집기(Phase 3) RULE-K8S-PV-ERROR"
+   }
+  },
+  {
+   "id": "#58",
+   "group": "manual",
+   "category": "Storage & Persistent Volumes",
+   "name": "KubernetesPersistentVolumeClaimPending",
+   "type": "Rule",
+   "severity": "warning",
+   "timing": "사전",
+   "judgement": "선택 제공(협의)",
+   "primary_metrics": "kube_persistentvolumeclaim_status_phase{phase=Pending}",
+   "auxiliary_path": "K8s Event → 웹훅",
+   "auxiliary_signals": "K8s Event ProvisioningFailed + AAE API pvc.status.phase=Pending 지속",
+   "recovery_auxiliary": "완전",
+   "recovery_negotiated": "완전",
+   "note": "—",
+   "implementation": {
+    "status": "implemented",
+    "rule_ids": [
+     "RULE-PVC-PENDING",
+     "RULE-K8S-PVC-PENDING"
+    ],
+    "components": [
+     "C1",
+     "RM-C3"
+    ],
+    "source_paths": [
+     "event",
+     "api"
+    ],
+    "note": "[AAE] 자원 관리 모듈 K8s 상태 수집기(Phase 3) RULE-K8S-PVC-PENDING"
+   }
+  },
+  {
+   "id": "#59",
+   "group": "manual",
+   "category": "Storage & Persistent Volumes",
+   "name": "KubernetesVolumeOutOfDiskSpace",
+   "type": "Rule",
+   "severity": "warning",
+   "timing": "사전",
+   "judgement": "선택 제공(협의)",
+   "primary_metrics": "kubelet_volume_stats_available_bytes · kubelet_volume_stats_capacity_bytes",
+   "auxiliary_path": "metric 재조합 · 데이터 제품",
+   "auxiliary_signals": "ceph_* 풀/RBD 사용량(820 metric) + node_filesystem(hostPath) — Ceph 볼륨 한정",
+   "recovery_auxiliary": "부분",
+   "recovery_negotiated": "완전",
+   "note": "kubelet_volume_stats 미노출 → 스토리지 백엔드 측정",
+   "implementation": {
+    "status": "partial",
+    "rule_ids": [
+     "RULE-VOLUME-FULL"
+    ],
+    "components": [
+     "C1"
+    ],
+    "source_paths": [
+     "event"
+    ],
+    "note": "KubePersistentVolumeFillingUp alert 경로. kubelet_volume_stats 는 협의 2번, Ceph metric은 active 목록 확인 후 | [AAE] alert 분류만(운영 Prometheus에 해당 규칙 없음)"
+   }
+  },
+  {
+   "id": "#60",
+   "group": "manual",
+   "category": "Storage & Persistent Volumes",
+   "name": "KubernetesVolumeFullInFourDays",
+   "type": "AI",
+   "severity": "critical",
+   "timing": "사전",
+   "judgement": "선택 제공(협의)",
+   "primary_metrics": "kubelet_volume_stats_available_bytes(predict) · kubelet_volume_stats_inodes_used",
+   "auxiliary_path": "metric 재조합 · 데이터 제품",
+   "auxiliary_signals": "predict_linear(ceph_* 사용량) — Ceph 볼륨 한정",
+   "recovery_auxiliary": "부분",
+   "recovery_negotiated": "완전",
+   "note": "—",
+   "implementation": {
+    "status": "partial",
+    "rule_ids": [
+     "RULE-VOLUME-FULL"
+    ],
+    "components": [
+     "C1"
+    ],
+    "source_paths": [
+     "event"
+    ],
+    "note": "predict alert 경로 (AI 항목) | [AAE] 정의문서 판정은 AI 모델(2차년도) — 규칙·alert 대체 경로만"
+   }
+  },
+  {
+   "id": "#61",
+   "group": "manual",
+   "category": "Quota / Scaling / Resource Governance",
+   "name": "KubeQuotaExceeded",
+   "type": "Rule",
+   "severity": "warning",
+   "timing": "사후",
+   "judgement": "선택 제공(협의)",
+   "primary_metrics": "kube_resourcequota{type=used|hard}",
+   "auxiliary_path": "K8s Event → 웹훅",
+   "auxiliary_signals": "K8s Event FailedCreate 'exceeded quota' + AAE API resourcequota.status.used vs hard",
+   "recovery_auxiliary": "완전",
+   "recovery_negotiated": "완전",
+   "note": "—",
+   "implementation": {
+    "status": "implemented",
+    "rule_ids": [
+     "RULE-QUOTA-EXCEEDED",
+     "RULE-K8S-QUOTA-EXCEEDED"
+    ],
+    "components": [
+     "C1",
+     "RM-C3"
+    ],
+    "source_paths": [
+     "event",
+     "api"
+    ],
+    "note": "FailedCreate 'exceeded quota' Event + KubeQuotaExceeded alert | [AAE] 자원 관리 모듈 K8s 상태 수집기(Phase 3) RULE-K8S-QUOTA-EXCEEDED"
+   }
+  },
+  {
+   "id": "#62",
+   "group": "manual",
+   "category": "Quota / Scaling / Resource Governance",
+   "name": "KubernetesHPAScaleInability",
+   "type": "Rule",
+   "severity": "warning",
+   "timing": "사후",
+   "judgement": "선택 제공(협의)",
+   "primary_metrics": "kube_horizontalpodautoscaler_spec_max_replicas · status_desired_replicas · status_condition{ScalingLimited}",
+   "auxiliary_path": "AAE 자체 K8s API 조회",
+   "auxiliary_signals": "AAE API hpa.status.conditions[ScalingLimited=True] + desired=max",
+   "recovery_auxiliary": "완전",
+   "recovery_negotiated": "완전",
+   "note": "—",
+   "implementation": {
+    "status": "implemented",
+    "rule_ids": [
+     "RULE-HPA-SCALE-INABILITY",
+     "RULE-K8S-HPA-SCALE-INABILITY"
+    ],
+    "components": [
+     "C1",
+     "RM-C3"
+    ],
+    "source_paths": [
+     "event",
+     "api"
+    ],
+    "note": "[AAE] 자원 관리 모듈 K8s 상태 수집기(Phase 3) RULE-K8S-HPA-SCALE-INABILITY"
+   }
+  },
+  {
+   "id": "#63",
+   "group": "manual",
+   "category": "Quota / Scaling / Resource Governance",
+   "name": "KubernetesHPAMetricsUnavailability",
+   "type": "Rule",
+   "severity": "warning",
+   "timing": "사후",
+   "judgement": "선택 제공(협의)",
+   "primary_metrics": "kube_horizontalpodautoscaler_status_condition{ScalingActive}",
+   "auxiliary_path": "AAE 자체 K8s API 조회",
+   "auxiliary_signals": "AAE API hpa.status.conditions[ScalingActive=False, reason FailedGetResourceMetric]",
+   "recovery_auxiliary": "완전",
+   "recovery_negotiated": "완전",
+   "note": "—",
+   "implementation": {
+    "status": "implemented",
+    "rule_ids": [
+     "RULE-K8S-HPA-METRICS-UNAVAILABLE"
+    ],
+    "components": [
+     "RM-C3"
+    ],
+    "source_paths": [
+     "api"
+    ],
+    "note": "ScalingActive=False | [AAE] 자원 관리 모듈 K8s 상태 수집기(Phase 3) RULE-K8S-HPA-METRICS-UNAVAILABLE"
+   }
+  },
+  {
+   "id": "#64",
+   "group": "manual",
+   "category": "Quota / Scaling / Resource Governance",
+   "name": "KubeCPUQuotaOvercommit",
+   "type": "Rule",
+   "severity": "warning",
+   "timing": "사전",
+   "judgement": "선택 제공(협의)",
+   "primary_metrics": "kube_resourcequota{hard,resource=cpu} · kube_node_status_allocatable{cpu}",
+   "auxiliary_path": "AAE 자체 K8s API 조회",
+   "auxiliary_signals": "AAE API Σ resourcequota.hard[cpu] vs Σ node capacity(ResourceSnapshot)",
+   "recovery_auxiliary": "완전",
+   "recovery_negotiated": "완전",
+   "note": "—",
+   "implementation": {
+    "status": "implemented",
+    "rule_ids": [
+     "RULE-K8S-QUOTA-OVERCOMMIT"
+    ],
+    "components": [
+     "RM-C3"
+    ],
+    "source_paths": [
+     "api"
+    ],
+    "note": "Σ quota.hard[cpu] vs Σ node allocatable | [AAE] 자원 관리 모듈 K8s 상태 수집기(Phase 3) RULE-K8S-QUOTA-OVERCOMMIT"
+   }
+  },
+  {
+   "id": "#65",
+   "group": "manual",
+   "category": "Quota / Scaling / Resource Governance",
+   "name": "KubeMemoryQuotaOvercommit",
+   "type": "Rule",
+   "severity": "warning",
+   "timing": "사전",
+   "judgement": "선택 제공(협의)",
+   "primary_metrics": "kube_resourcequota{hard,resource=memory} · kube_node_status_allocatable{memory}",
+   "auxiliary_path": "AAE 자체 K8s API 조회",
+   "auxiliary_signals": "AAE API Σ resourcequota.hard[memory] vs Σ node capacity",
+   "recovery_auxiliary": "완전",
+   "recovery_negotiated": "완전",
+   "note": "—",
+   "implementation": {
+    "status": "implemented",
+    "rule_ids": [
+     "RULE-K8S-QUOTA-OVERCOMMIT"
+    ],
+    "components": [
+     "RM-C3"
+    ],
+    "source_paths": [
+     "api"
+    ],
+    "note": "memory | [AAE] 자원 관리 모듈 K8s 상태 수집기(Phase 3) RULE-K8S-QUOTA-OVERCOMMIT"
+   }
+  },
+  {
+   "id": "#66",
+   "group": "manual",
+   "category": "Quota / Scaling / Resource Governance",
+   "name": "KubeCPUOvercommit",
+   "type": "Rule",
+   "severity": "warning",
+   "timing": "사전",
+   "judgement": "선택 제공(협의)",
+   "primary_metrics": "kube_pod_container_resource_requests{cpu} · kube_node_status_allocatable{cpu}",
+   "auxiliary_path": "metric 재조합 · 데이터 제품",
+   "auxiliary_signals": "ResourceSnapshot request/limit·capacity/allocatable 합 (또는 AAE API Σ pod.requests)",
+   "recovery_auxiliary": "완전",
+   "recovery_negotiated": "완전",
+   "note": "이노그리드 데이터 제품으로 직접 대체",
+   "implementation": {
+    "status": "implemented",
+    "rule_ids": [
+     "RULE-K8S-OVERCOMMIT"
+    ],
+    "components": [
+     "RM-C3"
+    ],
+    "source_paths": [
+     "api"
+    ],
+    "note": "Σ pod.requests[cpu] vs Σ allocatable (ResourceSnapshot 수신 시 교차검증) | [AAE] 자원 관리 모듈 K8s 상태 수집기(Phase 3) RULE-K8S-OVERCOMMIT"
+   }
+  },
+  {
+   "id": "#67",
+   "group": "manual",
+   "category": "Quota / Scaling / Resource Governance",
+   "name": "KubeMemoryOvercommit",
+   "type": "Rule",
+   "severity": "warning",
+   "timing": "사전",
+   "judgement": "선택 제공(협의)",
+   "primary_metrics": "kube_pod_container_resource_requests{memory} · kube_node_status_allocatable{memory}",
+   "auxiliary_path": "metric 재조합 · 데이터 제품",
+   "auxiliary_signals": "#66과 동일(memory)",
+   "recovery_auxiliary": "완전",
+   "recovery_negotiated": "완전",
+   "note": "—",
+   "implementation": {
+    "status": "implemented",
+    "rule_ids": [
+     "RULE-K8S-OVERCOMMIT"
+    ],
+    "components": [
+     "RM-C3"
+    ],
+    "source_paths": [
+     "api"
+    ],
+    "note": "memory | [AAE] 자원 관리 모듈 K8s 상태 수집기(Phase 3) RULE-K8S-OVERCOMMIT"
+   }
+  },
+  {
+   "id": "#68",
+   "group": "manual",
+   "category": "Quota / Scaling / Resource Governance",
+   "name": "KubeQuotaFullyUsed",
+   "type": "Rule",
+   "severity": "info",
+   "timing": "사후",
+   "judgement": "선택 제공(협의)",
+   "primary_metrics": "kube_resourcequota used == hard",
+   "auxiliary_path": "AAE 자체 K8s API 조회",
+   "auxiliary_signals": "AAE API resourcequota used == hard",
+   "recovery_auxiliary": "완전",
+   "recovery_negotiated": "완전",
+   "note": "—",
+   "implementation": {
+    "status": "implemented",
+    "rule_ids": [
+     "RULE-QUOTA-FULL",
+     "RULE-K8S-QUOTA-FULL"
+    ],
+    "components": [
+     "C1",
+     "RM-C3"
+    ],
+    "source_paths": [
+     "event",
+     "api"
+    ],
+    "note": "[AAE] 자원 관리 모듈 K8s 상태 수집기(Phase 3) RULE-K8S-QUOTA-FULL"
+   }
+  },
+  {
+   "id": "#69",
+   "group": "manual",
+   "category": "Quota / Scaling / Resource Governance",
+   "name": "KubeQuotaAlmostFull",
+   "type": "Rule",
+   "severity": "info",
+   "timing": "사전",
+   "judgement": "선택 제공(협의)",
+   "primary_metrics": "kube_resourcequota used/hard ≥ 임계",
+   "auxiliary_path": "AAE 자체 K8s API 조회",
+   "auxiliary_signals": "AAE API resourcequota used/hard ≥ 임계",
+   "recovery_auxiliary": "완전",
+   "recovery_negotiated": "완전",
+   "note": "—",
+   "implementation": {
+    "status": "implemented",
+    "rule_ids": [
+     "RULE-QUOTA-FULL",
+     "RULE-K8S-QUOTA-ALMOST-FULL"
+    ],
+    "components": [
+     "C1",
+     "RM-C3"
+    ],
+    "source_paths": [
+     "event",
+     "api"
+    ],
+    "note": "[AAE] 자원 관리 모듈 K8s 상태 수집기(Phase 3) RULE-K8S-QUOTA-ALMOST-FULL"
+   }
+  },
+  {
+   "id": "#70",
+   "group": "manual",
+   "category": "Quota / Scaling / Resource Governance",
+   "name": "CPUThrottlingHigh",
+   "type": "AI",
+   "severity": "info",
+   "timing": "사전",
+   "judgement": "정의 가능",
+   "primary_metrics": "—",
+   "auxiliary_path": "이노그리드 metric (원 정의)",
+   "auxiliary_signals": "container_cpu_cfs_throttled_periods_total / cfs_periods_total",
+   "recovery_auxiliary": "완전",
+   "recovery_negotiated": "완전",
+   "note": "—",
+   "implementation": {
+    "status": "partial",
+    "rule_ids": [
+     "RULE-CPU-THROTTLING"
+    ],
+    "components": [
+     "C1"
+    ],
+    "source_paths": [
+     "event"
+    ],
+    "note": "CPUThrottlingHigh: CFS 스로틀링 비율(5분) > 25%, for 15m | [AAE] D11(10-13) · node_exporter·kubelet·cAdvisor 미수집이라 Prometheus 규칙 파일(deploy/prometheus/aae-doc-rules-d11.yml)만 두고 alert 이름을 분류 · 정의문서 판정은 AI 모델(2차년도) — 판정식의 규칙 부분만 옮김(정의문서 대비 보완 이력 D11)"
+   }
+  },
+  {
+   "id": "#71",
+   "group": "manual",
+   "category": "Kubernetes Control Plane",
+   "name": "KubeAPIAbsent",
+   "type": "Rule",
+   "severity": "critical",
+   "timing": "사후",
+   "judgement": "선택 제공(협의)",
+   "primary_metrics": "up{job=apiserver}",
+   "auxiliary_path": "AAE 자체 K8s API 조회",
+   "auxiliary_signals": "AAE 자체 API 호출 연속 실패(RDM k8s client) + Prometheus up{job=apiserver}(자기관측)",
+   "recovery_auxiliary": "완전",
+   "recovery_negotiated": "완전",
+   "note": "—",
+   "implementation": {
+    "status": "implemented",
+    "rule_ids": [
+     "RULE-K8S-API-ABSENT"
+    ],
+    "components": [
+     "C1",
+     "RM-C3"
+    ],
+    "source_paths": [
+     "event",
+     "api"
+    ],
+    "note": "자원 관리 모듈 k8s client 연속 실패 + KubeAPIDown alert | [AAE] 자원 관리 모듈 K8s 상태 수집기(Phase 3) RULE-K8S-API-ABSENT · 판정 대체(정의문서 대비 보완 이력 A)"
+   }
+  },
+  {
+   "id": "#72",
+   "group": "manual",
+   "category": "Kubernetes Control Plane",
+   "name": "KubeAPIInstanceUnreachable",
+   "type": "Rule",
+   "severity": "critical",
+   "timing": "사후",
+   "judgement": "선택 제공(협의)",
+   "primary_metrics": "up{job=apiserver} (instance별)",
+   "auxiliary_path": "AAE 자체 K8s API 조회",
+   "auxiliary_signals": "AAE 자체 API 호출 실패(인스턴스별 endpoint)",
+   "recovery_auxiliary": "완전",
+   "recovery_negotiated": "완전",
+   "note": "—",
+   "implementation": {
+    "status": "implemented",
+    "rule_ids": [
+     "RULE-K8S-API-ABSENT"
+    ],
+    "components": [
+     "RM-C3"
+    ],
+    "source_paths": [
+     "api"
+    ],
+    "note": "단일 endpoint 클러스터라 #71과 같은 규칙 | [AAE] 자원 관리 모듈 K8s 상태 수집기(Phase 3) RULE-K8S-API-ABSENT · 판정 대체(정의문서 대비 보완 이력 A)"
+   }
+  },
+  {
+   "id": "#73",
+   "group": "manual",
+   "category": "Kubernetes Control Plane",
+   "name": "KubernetesAPIServerErrors",
+   "type": "Rule",
+   "severity": "critical",
+   "timing": "사후",
+   "judgement": "선택 제공(협의)",
+   "primary_metrics": "apiserver_request_total{code=~5..}",
+   "auxiliary_path": "로그 (journald · Loki)",
+   "auxiliary_signals": "journald/Loki apiserver 로그 5xx 비율 + AAE client 5xx 응답률",
+   "recovery_auxiliary": "부분",
+   "recovery_negotiated": "완전",
+   "note": "apiserver_request_total 미노출 → 로그·클라이언트 측 근사",
+   "implementation": {
+    "status": "implemented",
+    "rule_ids": [
+     "RULE-K8S-API-ERRORS",
+     "RULE-K8S-API-CLIENT-ERRORS"
+    ],
+    "components": [
+     "C1",
+     "RM-C3"
+    ],
+    "source_paths": [
+     "event",
+     "api"
+    ],
+    "note": "클라이언트 측 5xx 비율 + alert. 서버 측 apiserver_request_total 은 협의 3번 | [AAE] 자원 관리 모듈 K8s 상태 수집기(Phase 3) RULE-K8S-API-CLIENT-ERRORS · 판정 대체(정의문서 대비 보완 이력 A)"
+   }
+  },
+  {
+   "id": "#74",
+   "group": "manual",
+   "category": "Kubernetes Control Plane",
+   "name": "KubernetesAPIClientErrors",
+   "type": "Rule",
+   "severity": "critical",
+   "timing": "사후",
+   "judgement": "선택 제공(협의)",
+   "primary_metrics": "rest_client_requests_total{code=~4..|5..}",
+   "auxiliary_path": "트레이스 · 클라이언트 관측",
+   "auxiliary_signals": "AAE k8s client 4xx/5xx 응답률(클라이언트 측 관측)",
+   "recovery_auxiliary": "부분",
+   "recovery_negotiated": "완전",
+   "note": "rest_client_requests_total 대체 — AAE 자신의 호출만 관측",
+   "implementation": {
+    "status": "implemented",
+    "rule_ids": [
+     "RULE-K8S-API-CLIENT-ERRORS"
+    ],
+    "components": [
+     "RM-C3"
+    ],
+    "source_paths": [
+     "api"
+    ],
+    "note": "AAE 자신의 호출 4xx/5xx 비율(404 제외) | [AAE] 자원 관리 모듈 K8s 상태 수집기(Phase 3) RULE-K8S-API-CLIENT-ERRORS · 판정 대체(정의문서 대비 보완 이력 A)"
+   }
+  },
+  {
+   "id": "#75",
+   "group": "manual",
+   "category": "Kubernetes Control Plane",
+   "name": "KubeAPITerminatedRequests",
+   "type": "Rule",
+   "severity": "critical",
+   "timing": "사후",
+   "judgement": "선택 제공(협의)",
+   "primary_metrics": "apiserver_request_terminations_total",
+   "auxiliary_path": "대체 불가 (요청 항목)",
+   "auxiliary_signals": "apiserver 로그 '429/priority-and-fairness' 패턴(부분)",
+   "recovery_auxiliary": "불가",
+   "recovery_negotiated": "완전",
+   "note": "apiserver_request_terminations_total 필요 → 요청 항목",
+   "implementation": {
+    "status": "partial",
+    "rule_ids": [
+     "RULE-K8S-API-ERRORS"
+    ],
+    "components": [
+     "C1"
+    ],
+    "source_paths": [
+     "event"
+    ],
+    "note": "KubeAPITerminatedRequests alert / apiserver 429 로그 패턴. metric은 협의 3번 | [AAE] alert 분류만(운영 Prometheus에 해당 규칙 없음)"
+   }
+  },
+  {
+   "id": "#76",
+   "group": "manual",
+   "category": "Kubernetes Control Plane",
+   "name": "KubernetesAPIServerLatency",
+   "type": "AI",
+   "severity": "warning",
+   "timing": "사전",
+   "judgement": "선택 제공(협의)",
+   "primary_metrics": "apiserver_request_duration_seconds_bucket",
+   "auxiliary_path": "트레이스 · 클라이언트 관측",
+   "auxiliary_signals": "AAE k8s client 요청 latency 분포(클라이언트 측) + OBI span(apiserver 대상 계측 시)",
+   "recovery_auxiliary": "부분",
+   "recovery_negotiated": "완전",
+   "note": "apiserver_request_duration 대체 — 서버 측 분포는 불가",
+   "implementation": {
+    "status": "partial",
+    "rule_ids": [
+     "RULE-K8S-API-LATENCY"
+    ],
+    "components": [
+     "C1"
+    ],
+    "source_paths": [
+     "event"
+    ],
+    "note": "클라이언트 측 latency p95는 /cluster/state 통계로만. 서버 측 분포는 협의 3번 | [AAE] 정의문서 판정은 AI 모델(2차년도) — 규칙·alert 대체 경로만"
+   }
+  },
+  {
+   "id": "ANOM-RES-01",
+   "group": "taxonomy",
+   "category": "Anomaly Taxonomy",
+   "name": "CPU 자원 고갈/경합",
+   "definition_level": "완전",
+   "entity": "Node · Container",
+   "signals": "1 − rate(node_cpu_seconds_total{mode=idle}[5m]) · node_load1/코어수 · container_cpu_cfs_throttled_periods_total/cfs_periods_total · rate(container_pressure_cpu_waiting_seconds_total)",
+   "judgement": "노드 사용률 ≥ T1 AND (throttle 비율 ≥ T2 OR PSI waiting 증가율 ≥ T3), 연속 N(cAdvisor 10.3s) → 경합. steal 모드 ≥ T4 → Noisy Neighbor 분기",
+   "constraints": "—",
+   "grade": "A",
+   "implementation": {
+    "status": "partial",
+    "rule_ids": [
+     "RULE-HOST-CPU-HIGH"
+    ],
+    "components": [
+     "C1"
+    ],
+    "source_paths": [
+     "event"
+    ],
+    "note": "node_exporter·cAdvisor PSI 직접 수신은 Prometheus 연동 후 | [AAE] C3 상태 수집기는 Phase 3(R-11) · alert 분류만(운영 Prometheus에 해당 규칙 없음)"
+   }
+  },
+  {
+   "id": "ANOM-RES-02",
+   "group": "taxonomy",
+   "category": "Anomaly Taxonomy",
+   "name": "Memory 압박/고갈",
+   "definition_level": "완전",
+   "entity": "Node · Container · GPU",
+   "signals": "MemAvailable/MemTotal · rate(node_vmstat_pgmajfault) · container_memory_working_set_bytes/spec_memory_limit_bytes · container_memory_failcnt · increase(container_oom_events_total) · rate(container_pressure_memory_stalled_seconds_total) · DCGM FB_USED/(FB_USED+FB_FREE)",
+   "judgement": "3단계: 압박(PSI stalled↑) → 임박(가용 ≤ T · FB ≥ 95% 연속 N) → 발생(oom_events 증가)",
+   "constraints": "OOM 발생을 metric으로 확보(KSM 불필요)",
+   "grade": "A/B",
+   "implementation": {
+    "status": "partial",
+    "rule_ids": [
+     "RULE-GPU-VRAM-OOM-RISK",
+     "RULE-GPU-MEM-LEAK",
+     "RULE-POD-OOM",
+     "RULE-POD-EVICTED",
+     "RULE-NODE-PRESSURE",
+     "RULE-HOST-OOM",
+     "ALERT-GPU-VRAM-OOM-RISK"
+    ],
+    "components": [
+     "C4",
+     "C1",
+     "AM"
+    ],
+    "source_paths": [
+     "metric",
+     "event"
+    ],
+    "note": "GPU 단계(임박·누수)와 OOM 발생은 구현. 호스트·컨테이너 PSI 단계는 원천 후"
+   }
+  },
+  {
+   "id": "ANOM-RES-03",
+   "group": "taxonomy",
+   "category": "Anomaly Taxonomy",
+   "name": "GPU 포화/경합",
+   "definition_level": "완전 (MIG 제한)",
+   "entity": "GPU · Queue",
+   "signals": "DCGM_FI_DEV_GPU_UTIL · MEM_COPY_UTIL · PROF_GR_ENGINE_ACTIVE/PIPE_TENSOR_ACTIVE/DRAM_ACTIVE · volcano_queue_overused · volcano_queue_allocated_scalar_resources vs deserved",
+   "judgement": "util ≥ T 연속 N(30s) AND (overused=1 OR allocated>deserved) → 경합 / util만 → 포화(정상 고부하)",
+   "constraints": "MIG: UTIL·PROF 미노출 → FB + Queue metric으로 축소",
+   "grade": "B→A",
+   "implementation": {
+    "status": "partial",
+    "rule_ids": [
+     "RULE-RES-GPU-SCALEOUT",
+     "ALERT-GPU-MEMCOPY-HIGH"
+    ],
+    "components": [
+     "RM-DPE",
+     "AM"
+    ],
+    "source_paths": [
+     "api",
+     "event"
+    ],
+    "note": "util 포화는 자원 관리 모듈 SCALE_OUT. Volcano queue metric 후 경합/포화 분리"
+   }
+  },
+  {
+   "id": "ANOM-RES-04",
+   "group": "taxonomy",
+   "category": "Anomaly Taxonomy",
+   "name": "GPU 유휴/낭비",
+   "definition_level": "부분",
+   "entity": "Pod/Job ↔ GPU",
+   "signals": "할당: ResourceSnapshot · volcano_queue_allocated_scalar_resources / 사용: GPU_UTIL ≤ T · FB_USED ≤ T / 구동: container_cpu_usage 갱신 · volcano_job_retry_counts",
+   "judgement": "할당됨 AND 구동 중 AND util·FB 저수준 W분 지속 → 유휴 / + retry 증가 → 낭비(실패 반복형)",
+   "constraints": "Pod↔GPU 조인 미확정(DCGM pod label 확인) → Queue entity로는 즉시 가능",
+   "grade": "B",
+   "implementation": {
+    "status": "partial",
+    "rule_ids": [
+     "RULE-GPU-STALL",
+     "RULE-RES-GPU-SCALEIN",
+     "RULE-RES-GPU-REBALANCE",
+     "ALERT-GPU-LOW-UTIL"
+    ],
+    "components": [
+     "C4",
+     "RM-DPE",
+     "AM"
+    ],
+    "source_paths": [
+     "metric",
+     "api",
+     "event"
+    ],
+    "note": "Pod↔GPU 조인은 협의 7번(DCGM pod label)"
+   }
+  },
+  {
+   "id": "ANOM-JOB-01",
+   "group": "taxonomy",
+   "category": "Anomaly Taxonomy",
+   "name": "작업 실패/재시도",
+   "definition_level": "완전 (Volcano 범위)",
+   "entity": "Volcano Job · PodGroup · Container",
+   "signals": "volcano_job_retry_counts · volcano_unschedule_job/task_count · volcano_queue_pod_group_unknown_count · Event(BackOff · Failed · BackoffLimitExceeded) · container_start_time_seconds 재설정 · container_oom_events_total",
+   "judgement": "직접(retry 증가 · Failed Event) + crash-loop(start_time 재설정 ≥ N회/윈도우)",
+   "constraints": "비Volcano 워크로드는 Event·cAdvisor 경로만",
+   "grade": "A",
+   "implementation": {
+    "status": "partial",
+    "rule_ids": [
+     "RULE-POD-CRASHLOOP",
+     "RULE-JOB-FAILED"
+    ],
+    "components": [
+     "C1"
+    ],
+    "source_paths": [
+     "event"
+    ],
+    "note": "Volcano retry metric은 Prometheus 연동 후 | [AAE] C3 상태 수집기는 Phase 3(R-11) · alert 분류만(운영 Prometheus에 해당 규칙 없음)"
+   }
+  },
+  {
+   "id": "ANOM-QUEUE-01",
+   "group": "taxonomy",
+   "category": "Anomaly Taxonomy",
+   "name": "큐잉/스케줄링 지연",
+   "definition_level": "완전",
+   "entity": "Queue · Job",
+   "signals": "volcano_e2e_job_scheduling_duration/latency_bucket · task/action/plugin_scheduling_latency · queue_pod_group_pending/inqueue_count · controller_job_to_pod_creation_latency · FailedScheduling Event",
+   "judgement": "적체(pending ≥ baseline×k 지속) · 지연(e2e p95/p99 ≥ baseline×k) · 원인 분리(action/plugin latency↑ = 스케줄러 / unschedule_count↑ = 자원 부족)",
+   "constraints": "RDM '대기열 적체 임계치' 규칙의 실제 입력",
+   "grade": "B→A",
+   "implementation": {
+    "status": "partial",
+    "rule_ids": [
+     "RULE-JOB-NOT-STARTING"
+    ],
+    "components": [
+     "C1"
+    ],
+    "source_paths": [
+     "event"
+    ],
+    "note": "적체·지연 분포는 Volcano metric 후 | [AAE] C3 상태 수집기는 Phase 3(R-11) · alert 분류만(운영 Prometheus에 해당 규칙 없음)"
+   }
+  },
+  {
+   "id": "ANOM-SVC-01",
+   "group": "taxonomy",
+   "category": "Anomaly Taxonomy",
+   "name": "서비스 완전 다운",
+   "definition_level": "부분 (서빙은 완전)",
+   "entity": "Serving Pod · Service",
+   "signals": "vllm:* request/latency series 소실 · OBI span 수 급감 · status≠2xx · Loki 라인 수 → 0 · container_last_seen 정지 · Killing/BackOff Event",
+   "judgement": "로그량 급락 AND (span/request 소실 OR last_seen 정지) — 다중 채널 동시",
+   "constraints": "OBI coverage 87% · propagation 비활성 → 일반 서비스는 로그·Event 중심",
+   "grade": "A(서빙)/B",
+   "implementation": {
+    "status": "partial",
+    "rule_ids": [
+     "RULE-POD-NOT-HEALTHY",
+     "RULE-REPLICAS-MISMATCH"
+    ],
+    "components": [
+     "C1"
+    ],
+    "source_paths": [
+     "event"
+    ],
+    "note": "vLLM·OBI·Loki 다중 채널은 원천 후 | [AAE] C3 상태 수집기는 Phase 3(R-11) · alert 분류만(운영 Prometheus에 해당 규칙 없음)"
+   }
+  },
+  {
+   "id": "ANOM-NET-01",
+   "group": "taxonomy",
+   "category": "Anomaly Taxonomy",
+   "name": "네트워크/DNS 이상",
+   "definition_level": "부분",
+   "entity": "Node · Container",
+   "signals": "node/container_network_*_errs·drop 증가율 · node_infiniband_state_id 전이 · rate 하락 · Warning Event 증가 · Loki 키워드(dial tcp · i/o timeout · no such host)",
+   "judgement": "에러·드롭 증가율 ≥ T AND Warning Event↑ AND 로그 키워드 동반 (단일 신호 금지)",
+   "constraints": "DNS metric 없음 → 로그 의존",
+   "grade": "C",
+   "implementation": {
+    "status": "partial",
+    "rule_ids": [
+     "RULE-NET-ERRORS",
+     "RULE-NET-BOND-DEGRADED"
+    ],
+    "components": [
+     "C1"
+    ],
+    "source_paths": [
+     "event"
+    ],
+    "note": "단일 신호 금지 원칙은 원천 확보 후 결합 | [AAE] alert 분류만(운영 Prometheus에 해당 규칙 없음)"
+   }
+  },
+  {
+   "id": "ANOM-DATA-01",
+   "group": "taxonomy",
+   "category": "Anomaly Taxonomy",
+   "name": "DB/캐시/트랜잭션 지연",
+   "definition_level": "부분 (vLLM·Ceph 한정)",
+   "entity": "vLLM · Ceph · HTTP endpoint",
+   "signals": "vllm e2e/TTFT/queue_time p99 · OBI span p95/p99 · ceph_slow_ops · rate(container_pressure_io_stalled_seconds_total)",
+   "judgement": "tail latency ≥ 동일 workload baseline×k 연속 N",
+   "constraints": "'KV 캐시·저장소·서빙 tail latency'로 재정의 · 범용 DB 범위 밖",
+   "grade": "B",
+   "implementation": {
+    "status": "planned",
+    "rule_ids": [],
+    "components": [],
+    "source_paths": [],
+    "note": "vLLM·Ceph·OBI span 원천"
+   }
+  },
+  {
+   "id": "ANOM-CODE-01",
+   "group": "taxonomy",
+   "category": "Anomaly Taxonomy",
+   "name": "코드/예외/업무 로직 이상",
+   "definition_level": "signature 필요",
+   "entity": "Container",
+   "signals": "Loki exception/traceback/error 라인 비율 · BackOff Event · OBI span status≠2xx",
+   "judgement": "에러 라인 비율 ≥ baseline×k AND 재시작 동반 → fault별 signature 사전 정의",
+   "constraints": "1차년도는 키워드 사전 정의로 한정",
+   "grade": "C",
+   "implementation": {
+    "status": "planned",
+    "rule_ids": [],
+    "components": [],
+    "source_paths": [],
+    "note": "Loki 라인 비율. 1차년도는 키워드 사전 정의까지"
+   }
+  },
+  {
+   "id": "ANOM-OBS-01",
+   "group": "taxonomy",
+   "category": "Anomaly Taxonomy",
+   "name": "모니터링 누락/관측 블랙아웃",
+   "definition_level": "완전",
+   "entity": "Exporter · Series · Entity",
+   "signals": "DataQuality availability · missing_reason · freshness_seconds · fresh_epoch_count/scrape_count · container_scrape_error · entity 존재(ResourceSnapshot) AND DCGM series 부재 · ipmi_local_scrape_success · rasdaemon_export_success",
+   "judgement": "entity 존재 AND series/sample 부재 ≥ T초 → 블랙아웃. missing_reason=not_exposed/disabled_by_policy는 이상 아님(별도 상태)",
+   "constraints": "Philly 13대 telemetry 0건 사례",
+   "grade": "A",
+   "implementation": {
+    "status": "implemented",
+    "rule_ids": [
+     "RULE-GPU-METRIC-BLACKOUT",
+     "RULE-K8S-API-ABSENT"
+    ],
+    "components": [
+     "C4",
+     "C5"
+    ],
+    "source_paths": [
+     "metric",
+     "envelope"
+    ],
+    "note": "entity 존재 AND series 부재. envelope missing_reason 은 정책적 부재로 분리 | [AAE] C3 상태 수집기는 Phase 3(R-11) · envelope(C5)는 비활성(GPUORC_ENABLED)"
+   }
+  },
+  {
+   "id": "ANOM-OBS-02",
+   "group": "taxonomy",
+   "category": "Anomaly Taxonomy",
+   "name": "수집 파이프라인 무결성 이상",
+   "definition_level": "완전",
+   "entity": "Series · Source",
+   "signals": "reset_detected · source_sample_at > observed_at(역행) · cached_sample_count ≫ fresh · MIG physical 중복 series · Loki 라인 폭주 · counter 역행",
+   "judgement": "다수 entity 동시 발생(≥ K entity 같은 시각) → 장비 아닌 파이프라인 아티팩트로 분류",
+   "constraints": "이노그리드 KLOG·RETENTION·LOGROT record가 실증 사례",
+   "grade": "A(M)",
+   "implementation": {
+    "status": "implemented",
+    "rule_ids": [
+     "RULE-PIPE-INTEGRITY"
+    ],
+    "components": [
+     "C4",
+     "C5"
+    ],
+    "source_paths": [
+     "metric",
+     "envelope"
+    ],
+    "note": "시각 역행·미래 시각·카운터 역행 + envelope DataQuality 플래그, 다수 entity 동시 발생만 발화 | [AAE] envelope(C5)는 비활성(GPUORC_ENABLED)"
+   }
+  },
+  {
+   "id": "ANOM-RES-05",
+   "group": "candidate",
+   "category": "신규 후보",
+   "name": "GPU 스로틀링 상태",
+   "axis": "자원 · GPU",
+   "sources": "B.9 CSV sw_thermal · hw_thermal · power_brake · pstate (5.5s) + DCGM GPU_TEMP · POWER_USAGE · SM_CLOCK",
+   "judgement": "hw_thermal=1 OR sw_thermal=1 OR power_brake=1 연속 N → 스로틀링(원인: 열/전력). #6을 완전 정의로 승격",
+   "priority": "즉시",
+   "prerequisite": "B.9 CSV 수신기 (PIPE)",
+   "implementation": {
+    "status": "implemented",
+    "rule_ids": [
+     "RULE-GPU-THROTTLE"
+    ],
+    "components": [
+     "B9",
+     "C4"
+    ],
+    "source_paths": [
+     "metric"
+    ],
+    "note": "B.9 CSV 수신기 scripts/run_b9_csv_forwarder.py | [AAE] B.9 CSV 포워더는 유닛 없음(Control Plane 경유 배치 협의 필요)"
+   }
+  },
+  {
+   "id": "ANOM-RES-06",
+   "group": "candidate",
+   "category": "신규 후보",
+   "name": "메모리·PCIe·MCE 하드웨어 이벤트",
+   "axis": "자원 · 호스트 HW",
+   "sources": "node_edac_* · gpuorc_rasdaemon_events_total{mce|memory|pcie_aer} · node_memory_HardwareCorrupted_bytes · ipmi_local_sel_entries_total · ipmi_local_sensor_status · DCGM REMAPPED_ROWS/ROW_REMAP_FAILURE",
+   "judgement": "increase(edac_uncorrectable[5m])>0 → Critical · increase(rasdaemon_events[5m])>0 · HardwareCorrupted>0 · SEL 증가 · sensor_status≠ok (이노그리드 Rule 7개 조건식 채택)",
+   "priority": "즉시",
+   "prerequisite": "없음 (Prometheus)",
+   "implementation": {
+    "status": "partial",
+    "rule_ids": [
+     "RULE-GPU-ROW-REMAP",
+     "RULE-GPU-XID-FATAL",
+     "RULE-GPU-XID-WARNING",
+     "RULE-HW-EVENT",
+     "ALERT-GPU-XID-CRITICAL",
+     "ALERT-GPU-XID-WARNING"
+    ],
+    "components": [
+     "C4",
+     "C1",
+     "AM"
+    ],
+    "source_paths": [
+     "metric",
+     "event"
+    ],
+    "note": "DCGM 부분 구현. node_edac·rasdaemon·IPMI는 이노그리드 PrometheusRule alert 이름으로 분류 | [AAE] alert 분류만(운영 Prometheus에 해당 규칙 없음) · 규칙은 있으나 T4 exporter가 Xid·row remap을 내보내지 않음"
+   }
+  },
+  {
+   "id": "ANOM-RES-07",
+   "group": "candidate",
+   "category": "신규 후보",
+   "name": "전력 이상",
+   "axis": "자원 · 전력",
+   "sources": "kepler_node_gpu_watts/active_watts · kepler_pod_cpu_watts · DCGM POWER_USAGE · IPMI Watts/RPM/CFM · node_hwmon_temp · cpu_*_throttles",
+   "judgement": "GPU_UTIL ≤ T AND watts ≥ T 지속 → stuck/좀비 · POWER_USAGE ≈ 캡 지속 → 캡 도달 · 팬 RPM 급증 + 온도 정상 → 열 선행",
+   "priority": "핵심",
+   "prerequisite": "없음",
+   "implementation": {
+    "status": "partial",
+    "rule_ids": [
+     "RULE-GPU-POWER-SENSOR",
+     "ALERT-GPU-POWER-SENSOR"
+    ],
+    "components": [
+     "C4",
+     "AM"
+    ],
+    "source_paths": [
+     "metric",
+     "event"
+    ],
+    "note": "Kepler·IPMI 전력은 Prometheus 연동 후"
+   }
+  },
+  {
+   "id": "ANOM-RES-08",
+   "group": "candidate",
+   "category": "신규 후보",
+   "name": "GPU 간·노드 간 링크 저하",
+   "axis": "자원 · 인터커넥트",
+   "sources": "TopologyGraph NVLink 상태 · node_infiniband_state_id/physical_state_id/rate · DCGM PCIE_REPLAY_COUNTER · rasdaemon pcie_aer",
+   "judgement": "NVLink state≠active · IB rate 하락/state 전이 · PCIe replay·AER 증가율 ≥ T → 링크 저하",
+   "priority": "핵심",
+   "prerequisite": "TopologyGraph 수신(C5)",
+   "implementation": {
+    "status": "partial",
+    "rule_ids": [
+     "RULE-GPU-PCIE-REPLAY",
+     "ALERT-GPU-PCIE-REPLAY"
+    ],
+    "components": [
+     "C4",
+     "AM"
+    ],
+    "source_paths": [
+     "metric",
+     "event"
+    ],
+    "note": "NVLink(TopologyGraph)·IB는 C5·Prometheus 후"
+   }
+  },
+  {
+   "id": "ANOM-SVC-02",
+   "group": "candidate",
+   "category": "신규 후보",
+   "name": "서빙 런타임 이상 (vLLM)",
+   "axis": "서비스 · AI runtime",
+   "sources": "vllm:kv_cache_usage_perc · num_preemptions_total · num_requests_waiting(_by_reason) · prefix_cache_hits/queries · time_per_output_token · request_decode_time · engine_sleep_state",
+   "judgement": "5개 세부: KV ≥ T AND waiting↑ → 포화 / preemption 증가율 → 폭주 / waiting_by_reason 편중 / prefix hit ratio 급락 / ITL p99 ≥ baseline×k",
+   "priority": "핵심",
+   "prerequisite": "서빙 워크로드 실증 상시 배치",
+   "implementation": {
+    "status": "planned",
+    "rule_ids": [],
+    "components": [],
+    "source_paths": [],
+    "note": "vLLM metric"
+   }
+  },
+  {
+   "id": "ANOM-QUEUE-02",
+   "group": "candidate",
+   "category": "신규 후보",
+   "name": "스케줄러 공정성·선점 이상",
+   "axis": "스케줄링",
+   "sources": "volcano_queue_share · weight · deserved · overused · total_preemption_attempts · pod_preemption_victims · queue_pod_group_inqueue",
+   "judgement": "share/deserved 편차 ≥ T 지속 → 과점·기아 · overused=1 · preemption_victims 반복 → 선점 이상 (RDM M2 입력)",
+   "priority": "핵심",
+   "prerequisite": "없음",
+   "implementation": {
+    "status": "planned",
+    "rule_ids": [],
+    "components": [],
+    "source_paths": [],
+    "note": "Volcano queue share/preemption metric"
+   }
+  },
+  {
+   "id": "ANOM-DATA-02",
+   "group": "candidate",
+   "category": "신규 후보",
+   "name": "스토리지 백엔드 건강·지연 (Ceph)",
+   "axis": "서비스 · 스토리지",
+   "sources": "ceph_health_status · ceph_osd_up/in · ceph_pg_degraded · ceph_pool_* · ceph_slow_ops",
+   "judgement": "health≠OK · osd down · PG degraded>0 · slow_ops>0 · pool 사용률 ≥ T → 백엔드 이상",
+   "priority": "조건부",
+   "prerequisite": "ceph_ active 목록 확인",
+   "implementation": {
+    "status": "partial",
+    "rule_ids": [
+     "RULE-PV-ERROR",
+     "RULE-PVC-PENDING",
+     "RULE-VOLUME-FULL"
+    ],
+    "components": [
+     "C1"
+    ],
+    "source_paths": [
+     "event"
+    ],
+    "note": "Ceph health metric은 active 목록 확인 후 | [AAE] alert 분류만(운영 Prometheus에 해당 규칙 없음)"
+   }
+  },
+  {
+   "id": "ANOM-OBS-03",
+   "group": "candidate",
+   "category": "신규 후보",
+   "name": "수집기 장애 · 모니터링 유발 이상",
+   "axis": "관측계",
+   "sources": "ipmi_local_scrape_success · gpuorc_rasdaemon_export_success · kube_daemonset_status_number_unavailable{alloy-host-journal} · DCP watch 상태 + GPU_TEMP · Loki 라인 수 · 보존 지표",
+   "judgement": "scrape_success=0 지속 · 수집기 daemonset unavailable · DCP watch on AND 무부하 온도 상승 → 모니터링 유발 · 로그 폭주·보존 압박",
+   "priority": "조건부",
+   "prerequisite": "이노그리드 알람과 역할 경계 협의",
+   "implementation": {
+    "status": "partial",
+    "rule_ids": [
+     "RULE-COLLECTOR-DOWN"
+    ],
+    "components": [
+     "C1"
+    ],
+    "source_paths": [
+     "event"
+    ],
+    "note": "LocalIPMICollectionFailed 등 alert 이름 분류 | [AAE] alert 분류만(운영 Prometheus에 해당 규칙 없음)"
+   }
+  },
+  {
+   "id": "ANOM-JOB-02",
+   "group": "candidate",
+   "category": "신규 후보",
+   "name": "기동·준비 지연",
+   "axis": "작업",
+   "sources": "container_start_time_seconds · Pod ready 시각(API) · 첫 request 시각(vLLM) · vllm:engine_sleep_state · 이노그리드 record(cold-start · dataset 준비 · lifecycle 충돌)",
+   "judgement": "ready − start_time ≥ baseline×k · 첫 request 지연 · engine sleep 지속 → 준비 지연",
+   "priority": "조건부",
+   "prerequisite": "AAE API 조회(C3)",
+   "implementation": {
+    "status": "planned",
+    "rule_ids": [],
+    "components": [],
+    "source_paths": [],
+    "note": "Pod ready − start_time 분포"
+   }
+  },
+  {
+   "id": "ANOM-OBS-04",
+   "group": "candidate",
+   "category": "신규 후보",
+   "name": "요청 추적 커버리지 저하",
+   "axis": "관측계",
+   "sources": "OBI span coverage · parentless span 비율 · route별 p95/p99",
+   "judgement": "coverage < T · parentless 비율 ≥ T → 추적 저하 (SVC-01 전제)",
+   "priority": "조건부",
+   "prerequisite": "OBI 집계 지표 수신",
+   "implementation": {
+    "status": "planned",
+    "rule_ids": [],
+    "components": [],
+    "source_paths": [],
+    "note": "OBI coverage 집계 수신"
+   }
+  }
+ ],
+ "persistence_defaults": [
+  {
+   "source": "B.9 monitor CSV",
+   "cadence": "5.5s",
+   "samples": "6",
+   "duration": "33s"
+  },
+  {
+   "source": "cAdvisor",
+   "cadence": "10.3s",
+   "samples": "6",
+   "duration": "~1분"
+  },
+  {
+   "source": "Volcano · vLLM · node_exporter",
+   "cadence": "15s",
+   "samples": "4",
+   "duration": "1분"
+  },
+  {
+   "source": "DCGM basic",
+   "cadence": "30s",
+   "samples": "4~10",
+   "duration": "2~5분 (현행 RCA 윈도우 10샘플)"
+  },
+  {
+   "source": "kube_ · kubelet_ (협의 후)",
+   "cadence": "30s",
+   "samples": "4",
+   "duration": "2분"
+  },
+  {
+   "source": "K8s API 폴링 (C3)",
+   "cadence": "60s",
+   "samples": "3",
+   "duration": "3분"
+  },
+  {
+   "source": "Event",
+   "cadence": "즉시",
+   "samples": "1 (dedupe 5분)",
+   "duration": "—"
+  }
+ ],
+ "negotiation_checklist": [
+  {
+   "no": 1,
+   "kind": "목록 공유",
+   "request": "kube_ 198개 이름 목록 · 각 1개 표본 · active 여부",
+   "target": "2.10절 kube-state-metrics 8묶음",
+   "effect": "40건 원 정의 회복",
+   "status": "open"
+  },
+  {
+   "no": 2,
+   "kind": "목록 공유",
+   "request": "kubelet_ 122개 이름 목록 · 표본 · active 여부",
+   "target": "2.10절 kubelet 3묶음",
+   "effect": "#29 #30 #35~#39 #59 #60",
+   "status": "open"
+  },
+  {
+   "no": 3,
+   "kind": "목록 공유",
+   "request": "apiserver_ 171개 active 여부 확인(보존창 잔존 여부) · 목록 · 표본",
+   "target": "2.10절 apiserver",
+   "effect": "Control Plane 6건",
+   "status": "open"
+  },
+  {
+   "no": 4,
+   "kind": "규격 합의",
+   "request": "label 익명화 규격 — namespace · pod · deployment 등 실명 → pseudonym UID + valid_from/to",
+   "target": "선택 제공 전체",
+   "effect": "C0 Resolver 설계 입력",
+   "status": "open"
+  },
+  {
+   "no": 5,
+   "kind": "설정 변경",
+   "request": "dcgm-exporter CSV field 추가: DCGM_FI_DEV_XID_ERRORS · GPU_RECOVERY_ACTION · THERMAL_VIOLATION · POWER_VIOLATION (profiling 계열 아님 → 열 부작용 없음)",
+   "target": "2.2.2절",
+   "effect": "#1 #2 #4 #6",
+   "status": "open"
+  },
+  {
+   "no": 6,
+   "kind": "설정 확인",
+   "request": "node_exporter bonding collector · bonding 인터페이스 존재 여부",
+   "target": "2.3절",
+   "effect": "#20",
+   "status": "open"
+  },
+  {
+   "no": 7,
+   "kind": "확인",
+   "request": "DCGM series pod/namespace/container label 존재 · ResourceSnapshot 제공 주기 · B.9 CSV 제공 경로 · ceph_ active 목록",
+   "target": "2.2 · 2.9 · 2.7절",
+   "effect": "RES-04 · RES-05 · DATA-02",
+   "status": "open"
+  },
+  {
+   "no": 8,
+   "kind": "접근 권한",
+   "request": "대상 클러스터 read-only ServiceAccount (Node · Workload · Job · PV · Quota · HPA · Event list/watch)",
+   "target": "C1 · C3",
+   "effect": "23 + 12건",
+   "status": "open"
+  },
+  {
+   "no": 9,
+   "kind": "접근 권한",
+   "request": "Loki 질의 · journald 읽기(커널 · kubelet · apiserver 유닛)",
+   "target": "C2",
+   "effect": "8건 + SVC/NET/CODE/OBS",
+   "status": "open"
+  },
+  {
+   "no": 10,
+   "kind": "경로 확정",
+   "request": "K8s Event → Loki 스트림 또는 Alertmanager 라우팅",
+   "target": "C1",
+   "effect": "12건",
+   "status": "open"
+  }
+ ]
+}

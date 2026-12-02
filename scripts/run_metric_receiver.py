@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# 메트릭 수신 데몬 (:18080)
 import logging
 import sys
 import os

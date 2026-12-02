@@ -1,0 +1,52 @@
+groups:
+  - name: aae-doc-host
+    rules:
+      - alert: HostMemoryUnderMemoryPressure
+        expr: rate(node_vmstat_pgmajfault{node!="k3s-control"}[5m]) > 1000
+        for: 2m
+        labels: {severity: warning, aae_item: "#10"}
+        annotations: {summary: "Major Page Fault가 초당 1000건 초과(2분 지속)"}
+      - alert: HostHighCPULoad
+        expr: 100 * (1 - avg without (cpu, mode) (rate(node_cpu_seconds_total{node!="k3s-control",mode="idle"}[5m]))) > 80
+        for: 5m
+        labels: {severity: warning, aae_item: "#11"}
+        annotations: {summary: "호스트 CPU 사용률 80% 초과(5분 지속)"}
+      - alert: HostCPUStealNoisyNeighbor
+        expr: 100 * avg without (cpu, mode) (rate(node_cpu_seconds_total{node!="k3s-control",mode="steal"}[5m])) > 10
+        for: 5m
+        labels: {severity: warning, aae_item: "#12"}
+        annotations: {summary: "호스트 CPU steal 10% 초과(5분 지속)"}
+      - alert: HostCPULoadSaturation
+        expr: node_load1{node!="k3s-control"} / count without (cpu, mode) (node_cpu_seconds_total{node!="k3s-control",mode="idle"}) > 2
+        for: 5m
+        labels: {severity: warning, aae_item: "#13"}
+        annotations: {summary: "코어당 1분 부하 2 초과(5분 지속)"}
+      - alert: HostOutOfMemory
+        expr: node_memory_MemAvailable_bytes{node!="k3s-control"} / node_memory_MemTotal_bytes{node!="k3s-control"} * 100 < 10
+        for: 2m
+        labels: {severity: warning, aae_item: "#14"}
+        annotations: {summary: "호스트 가용 메모리 10% 미만(2분 지속)"}
+      - alert: HostOutOfDiskSpace
+        expr: >-
+          node_filesystem_avail_bytes{node!="k3s-control",fstype!~"fuse.*|tmpfs|cifs|nfs"} / node_filesystem_size_bytes{node!="k3s-control"} * 100 < 10
+          and node_filesystem_readonly{node!="k3s-control"} == 0
+        for: 2m
+        labels: {severity: critical, aae_item: "#18"}
+        annotations: {summary: "파일시스템 여유 공간 10% 미만(2분 지속)"}
+      - alert: HostOutOfInodes
+        expr: >-
+          node_filesystem_files_free{node!="k3s-control",fstype!~"fuse.*|tmpfs|cifs|nfs"} / (node_filesystem_files{node!="k3s-control"} > 0) * 100 < 10
+          and node_filesystem_readonly{node!="k3s-control"} == 0
+        for: 2m
+        labels: {severity: critical, aae_item: "#19"}
+        annotations: {summary: "파일시스템 잔여 아이노드 10% 미만(2분 지속)"}
+      - alert: HostNetworkBondDegraded
+        expr: node_bonding_slaves{node!="k3s-control"} - node_bonding_active{node!="k3s-control"} > 0
+        for: 1m
+        labels: {severity: warning, aae_item: "#20"}
+        annotations: {summary: "본딩 비활성 슬레이브 있음(1분 지속)"}
+      - alert: HostDiskIOSaturation
+        expr: rate(node_disk_io_time_weighted_seconds_total{node!="k3s-control"}[5m]) > 10
+        for: 3m
+        labels: {severity: warning, aae_item: "#21"}
+        annotations: {summary: "디스크 가중 입출력 시간이 1초당 10초 초과(3분 지속)"}

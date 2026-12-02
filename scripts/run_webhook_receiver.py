@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# Alertmanager 웹훅 수신 데몬 (:18081)
 import logging
 import sys
 import os

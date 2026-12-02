@@ -1,20 +1,18 @@
-"""
-규칙 기반 이상 탐지. 노드/GPU별 최근 메트릭 윈도우에 RULE_REGISTRY를 돌려 AnomalyContext를 만든다.
-웹훅 alert는 규칙 평가 없이 바로 변환 (OOMKilled만 RULE-POD-OOM으로 분류).
-"""
+import hashlib
 import logging
-import time
 import uuid
 from collections import defaultdict, deque
 from threading import Lock
 
 from src import config
 from src.models import AnomalyContext, AnomalyEventRecord, AnomalyType, GpuMetricRecord, Severity
+from src.rca import events as event_classes
+from src.rca import lifecycle
+from src.rca.alert_map import is_mapped, resolve_anomaly_type, resolve_taxonomy
 from src.rca.rules import RULE_REGISTRY
 
 logger = logging.getLogger(__name__)
 
-# state[node_id][gpu_id][metric_name] = deque(maxlen=_WINDOW_SIZE)
 _WINDOW_SIZE = 10
 
 _state: dict[str, dict[str, dict[str, deque]]] = defaultdict(
@@ -22,29 +20,11 @@ _state: dict[str, dict[str, dict[str, deque]]] = defaultdict(
 )
 _state_lock = Lock()
 
-# (node_id, gpu_id, rule_id) → 마지막 발화 monotonic 시각
-_last_fired: dict[tuple, float] = {}
-_fired_lock = Lock()
-
-
-def _cooldown_active(node_id, gpu_id, rule_id) -> bool:
-    """쿨다운 중이면 True. 아니면 발화 시각 갱신하고 False."""
-    key = (node_id, gpu_id, rule_id)
-    now = time.monotonic()
-    with _fired_lock:
-        last = _last_fired.get(key)
-        if last is not None and (now - last) < config.RCA_COOLDOWN_SECONDS:
-            return True
-        _last_fired[key] = now
-    return False
-
 
 def reset_state():
-    # 테스트용. 윈도우와 쿨다운 둘 다 초기화.
     with _state_lock:
         _state.clear()
-    with _fired_lock:
-        _last_fired.clear()
+    lifecycle.reset_state()
 
 
 def ingest_metric(record: GpuMetricRecord) -> list[AnomalyContext]:
@@ -55,39 +35,27 @@ def ingest_metric(record: GpuMetricRecord) -> list[AnomalyContext]:
             for metric, values in _state[record.node_id][record.gpu_id].items()
         }
 
+    now = lifecycle.parse_event_time(record.event_time)
+    if now is None:
+        logger.warning(
+            "rca_unparsable_event_time node=%s gpu=%s value=%r",
+            record.node_id, record.gpu_id, record.event_time,
+        )
+        return []
+
     anomalies: list[AnomalyContext] = []
     for rule in RULE_REGISTRY:
         try:
-            if not rule.check(gpu_state):
-                continue
-            # 이상이 지속되면 매 샘플마다 재발화해서 이벤트/전달/조치가 폭주함.
-            # 그래서 (node, gpu, rule) 단위로 300s 쿨다운을 넣었다.
-            if _cooldown_active(record.node_id, record.gpu_id, rule.rule_id):
-                logger.debug(
-                    "anomaly_suppressed_cooldown rule=%s node=%s gpu=%s",
-                    rule.rule_id, record.node_id, record.gpu_id,
-                )
-                continue
-            ctx = AnomalyContext(
-                anomaly_id=f"{rule.rule_id}-{uuid.uuid4().hex[:8]}",
-                detected_at=record.event_time,
-                anomaly_type=rule.anomaly_type,
-                severity=rule.severity,
-                node_id=record.node_id,
-                gpu_id=record.gpu_id,
-                confidence=1.0,
-                rule_id=rule.rule_id,
-                description=rule.description,
-                evidence={
-                    metric: list(values)[-3:]
-                    for metric, values in gpu_state.items()
-                    if values
-                },
+            transition, episode_id = lifecycle.evaluate(
+                record.node_id, record.gpu_id, rule, gpu_state, now,
             )
-            anomalies.append(ctx)
+            if transition is None:
+                continue
+            anomalies.append(_build_context(record, rule, gpu_state, transition, episode_id))
             logger.warning(
-                "anomaly_detected rule=%s node=%s gpu=%s severity=%s",
-                rule.rule_id, record.node_id, record.gpu_id, rule.severity.value,
+                "anomaly_%s rule=%s node=%s gpu=%s severity=%s episode=%s",
+                transition, rule.rule_id, record.node_id, record.gpu_id,
+                rule.severity.value, episode_id,
             )
         except Exception as exc:
             logger.error("rule_check_error rule=%s err=%s", rule.rule_id, exc)
@@ -95,14 +63,52 @@ def ingest_metric(record: GpuMetricRecord) -> list[AnomalyContext]:
     return anomalies
 
 
-def _is_pod_oom(record: AnomalyEventRecord) -> bool:
-    alertname = record.alertname.lower()
-    reason = str(record.labels.get("reason", "")).lower()
-    return (
-        "oom" in alertname
-        or reason == "oomkilled"
-        or "oomkilled" in reason
+def _build_context(record, rule, gpu_state: dict, status: str, episode_id: str | None) -> AnomalyContext:
+    prefix = "RESOLVED" if status == lifecycle.RESOLVED else rule.rule_id
+    description = (
+        f"[해제] {rule.description}" if status == lifecycle.RESOLVED else rule.description
     )
+    evidence = {
+        metric: list(values)[-3:]
+        for metric, values in gpu_state.items()
+        if values
+    }
+    if record.pod:
+        evidence["pod"] = record.pod
+        evidence["namespace"] = record.namespace or "default"
+    evidence["manual_items"] = list(rule.manual_items)
+    evidence["signals"] = list(rule.signals)
+    if rule.extra_evidence is not None:
+        try:
+            evidence.update(rule.extra_evidence(gpu_state))
+        except Exception as exc:
+            logger.warning("rule_evidence_error rule=%s err=%s", rule.rule_id, exc)
+    return AnomalyContext(
+        anomaly_id=f"{prefix}-{uuid.uuid4().hex[:8]}",
+        detected_at=record.event_time,
+        anomaly_type=rule.anomaly_type,
+        severity=rule.severity,
+        node_id=record.node_id,
+        gpu_id=record.gpu_id,
+        confidence=1.0,
+        rule_id=rule.rule_id,
+        description=description,
+        evidence=evidence,
+        status=status,
+        episode_id=episode_id,
+        taxonomy=rule.taxonomy,
+        model_version=config.RCA_MODEL_VERSION,
+        source_path="metric",
+    )
+
+
+def _is_pod_oom(record: AnomalyEventRecord) -> bool:
+    return str(record.labels.get("reason", "")).lower() == "oomkilled"
+
+
+def _alert_episode_id(record: AnomalyEventRecord) -> str:
+    raw = f"{record.fingerprint}|{record.starts_at}".encode("utf-8")
+    return hashlib.sha1(raw).hexdigest()[:12]
 
 
 def analyze_alert_event(record: AnomalyEventRecord) -> AnomalyContext:
@@ -113,7 +119,7 @@ def analyze_alert_event(record: AnomalyEventRecord) -> AnomalyContext:
     }
     severity = severity_map.get(record.severity.lower(), Severity.WARNING)
 
-    node_id = record.labels.get("instance", record.labels.get("node", "unknown"))
+    node_id = record.labels.get("node") or record.labels.get("instance") or "unknown"
     target_pod = record.labels.get("pod", record.labels.get("pod_name"))
     namespace = record.labels.get("namespace", "default")
 
@@ -138,23 +144,45 @@ def analyze_alert_event(record: AnomalyEventRecord) -> AnomalyContext:
                 "namespace": namespace,
                 "labels": record.labels,
             },
+            status=record.status,
+            episode_id=_alert_episode_id(record),
+            taxonomy="ANOM-RES-02",
+            model_version=config.RCA_MODEL_VERSION,
+            source_path="event",
         )
+
+    cls = None if is_mapped(record.alertname) else event_classes.classify(record)
+    if cls is not None:
+        anomaly_type, taxonomy, summary = cls.anomaly_type, cls.taxonomy, cls.description
+        severity = cls.severity or severity
+    else:
+        anomaly_type = resolve_anomaly_type(record.alertname)
+        taxonomy = resolve_taxonomy(record.alertname)
+        summary = record.annotations.get("summary", record.alertname)
+    evidence = {
+        "alertname": record.alertname,
+        "status": record.status,
+        "pod": target_pod or "",
+        "namespace": namespace,
+        "labels": record.labels,
+    }
+    if cls is not None:
+        evidence["manual_items"] = list(cls.manual_items)
 
     return AnomalyContext(
         anomaly_id=f"ALERT-{record.fingerprint[:8]}",
         detected_at=record.event_time,
-        anomaly_type=AnomalyType.ALERT_FIRING,
+        anomaly_type=anomaly_type,
         severity=severity,
         node_id=node_id,
         gpu_id=record.labels.get("gpu", None),
         confidence=1.0,
-        rule_id="RULE-ALERT-FIRING",
-        description=f"[{record.alertname}] {record.annotations.get('summary', record.alertname)}",
-        evidence={
-            "alertname": record.alertname,
-            "status": record.status,
-            "pod": target_pod or "",
-            "namespace": namespace,
-            "labels": record.labels,
-        },
+        rule_id=record.alertname,
+        description=f"[{record.alertname}] {summary}",
+        evidence=evidence,
+        status=record.status,
+        episode_id=_alert_episode_id(record),
+        taxonomy=taxonomy,
+        model_version=config.RCA_MODEL_VERSION,
+        source_path="event",
     )

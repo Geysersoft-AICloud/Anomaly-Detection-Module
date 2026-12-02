@@ -1,0 +1,27 @@
+groups:
+  - name: aae-doc-kubelet
+    rules:
+      - alert: KubeletClientCertificateRenewalErrors
+        expr: increase(kubelet_certificate_manager_client_expiration_renew_errors[5m]) > 0
+        for: 15m
+        labels: {severity: warning, aae_item: "#35"}
+        annotations: {summary: "kubelet 클라이언트 인증서 갱신 오류가 15분 동안 계속"}
+      - alert: KubeletServerCertificateRenewalErrors
+        expr: increase(kubelet_server_expiration_renew_errors[5m]) > 0
+        for: 15m
+        labels: {severity: warning, aae_item: "#36"}
+        annotations: {summary: "kubelet 서버 인증서 갱신 오류가 15분 동안 계속"}
+      - alert: KubeletPlegDurationHigh
+        expr: histogram_quantile(0.99, sum by (instance, node, le) (rate(kubelet_pleg_relist_duration_seconds_bucket[5m]))) >= 10
+        for: 5m
+        labels: {severity: warning, aae_item: "#38"}
+        annotations: {summary: "kubelet PLEG relist p99가 10초 이상(5분 지속)"}
+  - name: aae-doc-container
+    rules:
+      - alert: CPUThrottlingHigh
+        expr: >-
+          sum by (namespace, pod, container) (increase(container_cpu_cfs_throttled_periods_total{container!=""}[5m]))
+          / sum by (namespace, pod, container) (increase(container_cpu_cfs_periods_total{container!=""}[5m])) > 0.25
+        for: 15m
+        labels: {severity: info, aae_item: "#70"}
+        annotations: {summary: "컨테이너 CFS 스로틀링 비율 25% 초과(15분 지속)"}

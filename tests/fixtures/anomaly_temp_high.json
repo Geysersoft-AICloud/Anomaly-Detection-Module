@@ -1,0 +1,20 @@
+{
+  "anomaly_id": "RULE-GPU-TEMP-HIGH-a1b2c3d4",
+  "detected_at": "2026-09-01 04:00:00.000",
+  "anomaly_type": "RULE-GPU-TEMP-HIGH",
+  "severity": "critical",
+  "node_id": "gpu-worker-01",
+  "gpu_id": "0",
+  "confidence": 1.0,
+  "rule_id": "RULE-GPU-TEMP-HIGH",
+  "description": "GPU 온도가 임계치를 초과했습니다. 쿨링 장애 또는 비정상적인 부하가 의심됩니다.",
+  "evidence": {
+    "gpu_temperature": [
+      86.0,
+      88.5,
+      91.2
+    ]
+  },
+  "status": "firing",
+  "episode_id": "f9e15aaea09c"
+}

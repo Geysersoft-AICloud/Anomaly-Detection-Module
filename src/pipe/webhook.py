@@ -1,7 +1,3 @@
-"""
-Alertmanager 웹훅 수신 서버 (:18081).
-alert를 anomaly_events에 적재하고, firing 건만 RCA 분류 후 후속 처리 큐로 넘긴다. resolved는 기록만.
-"""
 import json
 import logging
 import signal
@@ -9,16 +5,41 @@ import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from src import config
+from src.heal import pipeline
 from src.heal.pipeline import ensure_worker_started, submit_anomaly
 from src.pipe.normalizer import parse_alertmanager_payload
 from src.pipe.storage import (
     bulk_insert_with_retry,
     clickhouse_ping,
+    new_anomaly_rows,
+    remember_anomaly_rows,
     save_failed_alerts,
 )
 from src.rca.analyzer import analyze_alert_event
 
 logger = logging.getLogger(__name__)
+
+STORE_ONLY_CATEGORIES = frozenset({"pipeline_health"})
+
+
+def dispatch_records(records) -> tuple[int, int]:
+    dispatched = 0
+    resolved = 0
+    for record in records:
+        if record.labels.get("category") in STORE_ONLY_CATEGORIES:
+            logger.info("webhook_store_only alert=%s category=%s status=%s", record.alertname, record.labels["category"], record.status)
+            continue
+        try:
+            submit_anomaly(analyze_alert_event(record))
+            dispatched += 1
+            if record.status != "firing":
+                resolved += 1
+        except Exception as exc:
+            logger.error(
+                "webhook_rca_dispatch_error alert=%s status=%s err=%s",
+                record.alertname, record.status, exc,
+            )
+    return dispatched, resolved
 
 
 class WebhookHandler(BaseHTTPRequestHandler):
@@ -54,29 +75,14 @@ class WebhookHandler(BaseHTTPRequestHandler):
             return
 
         rows = [r.to_ch_dict() for r in records]
-        try:
-            bulk_insert_with_retry(config.CLICKHOUSE_ANOMALY_TABLE, rows)
-        except Exception as exc:
-            save_failed_alerts(rows, payload, str(exc))
-            self._reply(503, "clickhouse insert failed")
-            return
+        stored = _store_rows(rows, payload)
 
-        dispatched = 0
-        for record in records:
-            if record.status != "firing":
-                continue
-            try:
-                ctx = analyze_alert_event(record)
-                submit_anomaly(ctx)
-                dispatched += 1
-            except Exception as exc:
-                logger.error(
-                    "webhook_rca_dispatch_error alert=%s err=%s",
-                    record.alertname, exc,
-                )
-
-        logger.info("webhook_insert_ok rows=%d dispatched=%d", len(rows), dispatched)
-        self._reply(202, "accepted")
+        dispatched, resolved = dispatch_records(records)
+        logger.info(
+            "webhook_insert_ok rows=%d stored=%s dispatched=%d resolved=%d",
+            len(rows), stored, dispatched, resolved,
+        )
+        self._reply(202, "accepted" if stored else "accepted (queued for replay)")
 
     def _reply(self, status: int, message: str):
         data = (message + "\n").encode("utf-8")
@@ -88,6 +94,24 @@ class WebhookHandler(BaseHTTPRequestHandler):
 
     def log_message(self, fmt, *args):
         logger.debug("http " + fmt, *args)
+
+
+def _store_rows(rows: list[dict], payload) -> bool:
+    if not rows:
+        return True
+    try:
+        rows = new_anomaly_rows(config.CLICKHOUSE_ANOMALY_TABLE, rows)
+        if not rows:
+            return True
+        bulk_insert_with_retry(config.CLICKHOUSE_ANOMALY_TABLE, rows)
+        remember_anomaly_rows(rows)
+        return True
+    except Exception as exc:
+        try:
+            save_failed_alerts(rows, payload, str(exc))
+        except Exception as save_exc:
+            logger.error("failed_to_save_failed_alerts reason=%s", save_exc)
+        return False
 
 
 def _shutdown_handler(signum, frame):
@@ -106,9 +130,9 @@ def run_server():
         WebhookHandler,
     )
     logger.info(
-        "webhook_receiver_started host=%s port=%d heal_enabled=%s allocation_forward=%s",
+        "webhook_receiver_started host=%s port=%d heal_enabled=%s management_forward=%s",
         config.WEBHOOK_RECEIVER_HOST, config.WEBHOOK_RECEIVER_PORT,
-        config.HEAL_ENABLED, config.ALLOCATION_FORWARD_ENABLED,
+        config.HEAL_ENABLED, config.MANAGEMENT_FORWARD_ENABLED,
     )
     try:
         server.serve_forever()
@@ -116,3 +140,8 @@ def run_server():
         pass
     finally:
         server.server_close()
+        try:
+            pipeline.shutdown()
+        except Exception as exc:
+            logger.error("pipeline_shutdown_error err=%s", exc)
+        logger.info("webhook_receiver_stopped")
